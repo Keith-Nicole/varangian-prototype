@@ -37,6 +37,7 @@ async function loadRates(profile, fetchJson = mockFetch) {
   const gp3 = find(offer, p => p.productFamily === 'Storage' && p.attributes.volumeApiName === 'gp3');
   const out = find(offer, p => p.productFamily === 'Data Transfer' && p.attributes.transferType === 'AWS Outbound');
   const az = find(offer, p => p.productFamily === 'Data Transfer' && p.attributes.transferType === 'IntraRegion');
+  if (!gp3 || !out || !az) throw new Error('Missing storage or transfer SKUs in price list for ' + region);
 
   return {
     rate: { usdHr: usd(offer, inst.sku), vcpu: +inst.attributes.vcpu, gib: parseFloat(inst.attributes.memory) },

@@ -1,7 +1,7 @@
 {
   "name": "varangian",
   "displayName": "Project Varangian (prototype)",
-  "description": "Mock-data frontend prototype: per-process cost and carbon next to your code.",
+  "description": "Cloud cost & carbon identification in VS Code: per-process FinOps observability and remediation.",
   "version": "0.0.1",
   "publisher": "varangian",
   "engines": {
@@ -21,7 +21,14 @@
       "activitybar": [
         {
           "id": "varangian",
-          "title": "Varangian: Observability",
+          "title": "Varangian: FinOps",
+          "icon": "media/icon.svg"
+        }
+      ],
+      "panel": [
+        {
+          "id": "varangianPanel",
+          "title": "Varangian Cost Pulse",
           "icon": "media/icon.svg"
         }
       ]
@@ -29,8 +36,16 @@
     "views": {
       "varangian": [
         {
-          "id": "varangian.cgroups",
-          "name": "Services & Process Cgroups"
+          "type": "webview",
+          "id": "varangian.sidebar",
+          "name": "FinOps Control Center"
+        }
+      ],
+      "varangianPanel": [
+        {
+          "type": "webview",
+          "id": "varangian.panel",
+          "name": "Live Cost Pulse"
         }
       ]
     },
@@ -47,7 +62,7 @@
       },
       {
         "command": "varangian.openConsole",
-        "title": "Varangian: Open Telemetry Console",
+        "title": "Varangian: Open FinOps Studio",
         "icon": "$(graph)"
       },
       {
@@ -57,31 +72,32 @@
           "light": "media/zap-light.svg",
           "dark": "media/zap-dark.svg"
         }
+      },
+      {
+        "command": "varangian.demoSpike",
+        "title": "Varangian Mock: Toggle Cross-AZ Spike"
+      },
+      {
+        "command": "varangian.demoReset",
+        "title": "Varangian Mock: Reset Remediations"
       }
     ],
     "menus": {
       "view/title": [
         {
-          "command": "varangian.connect",
-          "when": "view == varangian.cgroups",
+          "command": "varangian.openConsole",
+          "when": "view == varangian.sidebar",
           "group": "navigation@1"
         },
         {
-          "command": "varangian.disconnect",
-          "when": "view == varangian.cgroups",
+          "command": "varangian.connect",
+          "when": "view == varangian.sidebar",
           "group": "navigation@2"
         },
         {
-          "command": "varangian.openConsole",
-          "when": "view == varangian.cgroups",
+          "command": "varangian.disconnect",
+          "when": "view == varangian.sidebar",
           "group": "navigation@3"
-        }
-      ],
-      "view/item/context": [
-        {
-          "command": "varangian.remediate",
-          "when": "viewItem == slice",
-          "group": "inline"
         }
       ]
     }

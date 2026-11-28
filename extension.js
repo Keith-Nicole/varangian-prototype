@@ -1,47 +1,83 @@
 const vscode = require('vscode');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { MockTransport } = require('./src/transport');
 const { loadRates } = require('./src/prices');
-const { estimate } = require('./src/estimator');
+const { estimate, summarize, buildViewPayloads } = require('./src/estimator');
 const cfg = require('./src/config');
 
 // Everything lives in RAM, including the opening handshake (S.profile).
-const S = { connected: false, profile: null, rate: null, rates: null, batch: null,
-  recs: [], history: [], log: [], bad: 0, pending: new Map(), nextId: 1 };
-let transport, panel, tree, status, deco, ext;
+const S = {
+  connected: false, isMock: false, profile: null, rate: null, rates: null,
+  batch: null, recs: [], summary: null, history: [], log: [], bad: 0,
+  pending: new Map(), nextId: 1
+};
+
+let transport, panel, sidebarProvider, panelProvider, status, deco, diags, codeLens, ext;
+let shellTemplate = '';
+let paintTimer = null;
+let lastDashboardTab = 'overview';
 const lineDeco = {};
-// Inline-note colour per state: live telemetry (green), slice not found (yellow), daemon offline (orange).
+
 const STATE_STYLE = {
   live:   { c: 'charts.green',  rgb: '63,185,80' },
+  anom:   { c: 'charts.orange', rgb: '249,115,22' },
   none:   { c: 'charts.yellow', rgb: '227,179,65' },
   paused: { c: 'charts.orange', rgb: '240,136,62' }
 };
 
-const usd = n => '$' + n.toFixed(4);
-const sum = (a, f) => a.reduce((x, r) => x + f(r), 0);
+const usd = n => '$' + Number(n || 0).toFixed(4);
+const usdMo = n => '$' + Number(n || 0).toFixed(2);
 const clock = () => new Date().toTimeString().slice(0, 8);
+const matchSlice = (slices, token) => slices.find(g => g.slice === token || g.slice.endsWith('/' + token));
 
-function bySlice() {
-  const m = new Map();
-  for (const r of S.recs) {
-    const g = m.get(r.slice) || { slice: r.slice, usd: 0, gco2: 0, water: 0, pids: [] };
-    g.usd += r.usdPerHr; g.gco2 += r.gCO2PerHr; g.water += r.waterLPerHr; g.pids.push(r);
-    m.set(r.slice, g);
-  }
-  return [...m.values()].sort((a, b) => b.usd - a.usd);
+function demoState() {
+  return transport && typeof transport.getDemoState === 'function'
+    ? transport.getDemoState() : { spike: false, overrides: {} };
+}
+
+function addLog(kind, text) {
+  S.log.unshift({ t: clock(), kind, text });
+  if (S.log.length > 30) S.log.pop();
 }
 
 // ---------- transport ----------
 function connect() {
   if (transport) { transport.removeAllListeners(); transport.disconnect(); }
+  S.pending.clear();
   transport = new MockTransport();
+  S.isMock = !!transport.isMock;
   transport.on('message', onMessage);
   transport.on('bad-line', () => { S.bad++; });
-  transport.on('closed', () => { S.connected = false; addLog('DISCONNECTED', 'Daemon unreachable (mock)'); pushAll(); });
+  transport.on('closed', () => {
+    S.connected = false;
+    S.pending.clear();
+    addLog('DISCONNECTED', 'Daemon unreachable (mock)');
+    pushAll();
+  });
   S.connected = true;
   addLog('CONNECTED', 'Opened mock stream to /run/varangian/daemon.sock');
   transport.connect();
+  pushAll();
+}
+
+function disconnect() {
+  if (transport) transport.disconnect();
+}
+
+function toggleDemoSpike(on) {
+  if (!transport || typeof transport.setDemoSpike !== 'function') return;
+  const next = on != null ? !!on : !demoState().spike;
+  transport.setDemoSpike(next);
+  addLog('DEMO', next ? 'Injected Cross-AZ spike on postgresql.service' : 'Cleared forced Cross-AZ spike');
+  pushAll();
+}
+
+function resetDemo() {
+  if (!transport || typeof transport.resetDemo !== 'function') return;
+  transport.resetDemo();
+  addLog('DEMO', 'Reset mock remediations and demo spikes');
   pushAll();
 }
 
@@ -55,8 +91,13 @@ function onMessage(m) {
     if (!S.rate) return;
     S.batch = m;
     S.recs = estimate(m, S.rate, S.rates, cfg.energy);
-    const c = k => sum(S.recs, r => r.catHr[k]);
-    S.history.push({ t: m.ts_ms, compute: c('compute'), memory: c('memory'), storage: c('storage'), network: c('network') });
+    S.summary = summarize(m, S.recs, S.rate, cfg.anomalies, cfg.hoursPerMonth);
+    const cat = S.summary.totals.cat;
+    S.history.push({
+      t: m.ts_ms, compute: cat.compute, memory: cat.memory,
+      storage: cat.storage, network: cat.network,
+      anomaly: S.summary.anomalies.length > 0
+    });
     if (S.history.length > 60) S.history.shift();
     pushAll();
   } else if (m.jsonrpc === '2.0' && m.id != null) {
@@ -73,14 +114,16 @@ function onMessage(m) {
   }
 }
 
-function addLog(kind, text) { S.log.unshift({ t: clock(), kind, text }); if (S.log.length > 30) S.log.pop(); }
-
 // ---------- remediation ----------
 async function remediate(arg) {
   if (!S.connected) { vscode.window.showWarningMessage('Varangian: daemon disconnected.'); return; }
   let slice = typeof arg === 'string' ? arg : arg && arg.slice;
   if (!slice) {
-    const pick = await vscode.window.showQuickPick(bySlice().map(g => ({ label: g.slice, description: usd(g.usd) + '/hr' })), { title: 'Choose a cgroup slice' });
+    const slices = S.summary ? S.summary.slices : [];
+    const pick = await vscode.window.showQuickPick(
+      slices.map(g => ({ label: g.slice, description: `${usd(g.usdHr)}/hr (${usdMo(g.usdMo)}/mo)` })),
+      { title: 'Choose a cgroup slice' }
+    );
     if (!pick) return;
     slice = pick.label;
   }
@@ -91,7 +134,10 @@ async function remediate(arg) {
   ], { title: 'Remediate ' + slice });
   if (!act) return;
   if (act.action === 'KillCgroup') {
-    const ok = await vscode.window.showWarningMessage(`Kill every process in ${slice}? This writes cgroup.kill and cannot be undone.`, { modal: true }, 'Kill cgroup');
+    const ok = await vscode.window.showWarningMessage(
+      `Kill every process in ${slice}? This writes cgroup.kill and cannot be undone.`,
+      { modal: true }, 'Kill cgroup'
+    );
     if (ok !== 'Kill cgroup') return;
   }
   const id = S.nextId++;
@@ -105,133 +151,292 @@ async function remediate(arg) {
   pushAll();
 }
 
-// ---------- tree view ----------
-class Tree {
-  constructor() { this._e = new vscode.EventEmitter(); this.onDidChangeTreeData = this._e.event; }
-  refresh() { this._e.fire(); }
-  getTreeItem(e) { return e; }
-  getChildren(el) {
-    if (el) return el.children || [];
-    const items = [];
-    if (!S.connected) {
-      const w = new vscode.TreeItem('Daemon disconnected', vscode.TreeItemCollapsibleState.None);
-      w.description = 'run “Varangian: Connect”';
-      w.iconPath = new vscode.ThemeIcon('warning');
-      items.push(w);
-    }
-    if (S.profile) {
-      const i = S.profile.instance;
-      const h = new vscode.TreeItem(`${i.type} · ${i.az}`, vscode.TreeItemCollapsibleState.None);
-      h.description = i.region + (S.rate ? ` · ${usd(S.rate.usdHr)}/hr` : '');
-      h.tooltip = 'Static host profile from the opening handshake (kept in RAM)';
-      h.iconPath = new vscode.ThemeIcon('server');
-      items.push(h);
-    }
-    for (const g of bySlice()) {
-      const n = new vscode.TreeItem(g.slice, vscode.TreeItemCollapsibleState.Expanded);
-      n.description = `${usd(g.usd)}/hr · ${g.gco2.toFixed(1)} gCO₂eq/hr`;
-      n.contextValue = 'slice'; n.slice = g.slice;
-      n.children = g.pids.map(r => {
-        const p = S.batch.processes.find(x => x.pid === r.pid);
-        const c = new vscode.TreeItem(`PID ${r.pid} (${r.comm})`, vscode.TreeItemCollapsibleState.None);
-        const cpu = p ? p.cpu_ns / (S.batch.interval_ms * 1e6) * 100 : 0;
-        c.description = `${cpu.toFixed(1)}% · ${p ? Math.round(p.rss_bytes / 1048576) : 0} MB · ${usd(r.usdPerHr)}/hr`;
-        return c;
-      });
-      items.push(n);
-    }
-    return items;
+// ---------- webview shell & visibility-gated IPC ----------
+function renderShell(webview, view, scriptFile) {
+  const nonce = crypto.randomBytes(16).toString('base64');
+  const mediaUri = file => webview.asWebviewUri(vscode.Uri.file(path.join(ext.extensionPath, 'media', file)));
+  return shellTemplate
+    .split('{{nonce}}').join(nonce)
+    .split('{{csp}}').join(webview.cspSource)
+    .split('{{view}}').join(view)
+    .split('{{themeUri}}').join(String(mediaUri('theme.css')))
+    .split('{{coreUri}}').join(String(mediaUri('ui-core.js')))
+    .split('{{scriptUri}}').join(String(mediaUri(scriptFile)));
+}
+
+function handleWebviewMsg(m, replyFn) {
+  if (!m) return;
+  if (m.type === 'ready') replyFn();
+  else if (m.type === 'openConsole') openConsole(m.tab);
+  else if (m.type === 'remediate') remediate(m.slice);
+  else if (m.type === 'connect') connect();
+  else if (m.type === 'disconnect') disconnect();
+  else if (m.type === 'demoSpike') toggleDemoSpike(m.on);
+  else if (m.type === 'demoReset') resetDemo();
+}
+
+class LazyWebviewProvider {
+  constructor(viewName, scriptFile, payloadKey) {
+    this.viewName = viewName;
+    this.scriptFile = scriptFile;
+    this.payloadKey = payloadKey;
+    this._view = null;
+  }
+  resolveWebviewView(webviewView) {
+    this._view = webviewView;
+    webviewView.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [vscode.Uri.file(path.join(ext.extensionPath, 'media'))]
+    };
+    webviewView.webview.html = renderShell(webviewView.webview, this.viewName, this.scriptFile);
+    webviewView.webview.onDidReceiveMessage(m => handleWebviewMsg(m, () => this.post()));
+    // Visibility-gated IPC: push a fresh snapshot immediately when revealed; stay silent while hidden.
+    webviewView.onDidChangeVisibility(() => { if (webviewView.visible) this.post(); });
+    webviewView.onDidDispose(() => { this._view = null; });
+  }
+  post(payloads) {
+    if (!this._view || !this._view.visible) return;
+    const p = payloads || buildViewPayloads(S, cfg, demoState());
+    this._view.webview.postMessage(p[this.payloadKey]());
   }
 }
 
-// ---------- status bar and inline decorations ----------
-function updateStatus() {
-  if (S.connected && S.recs.length) {
-    status.text = `$(pulse) Varangian: ${usd(sum(S.recs, r => r.usdPerHr))}/hr · ${sum(S.recs, r => r.gCO2PerHr).toFixed(1)} gCO₂eq/hr`;
-    status.backgroundColor = undefined;
-  } else if (S.connected) {
-    status.text = '$(sync~spin) Varangian: waiting for telemetry';
-    status.backgroundColor = undefined;
-  } else {
-    status.text = '$(debug-disconnect) Varangian: Disconnected';
-    status.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
-  }
+function postDashboard(payloads) {
+  if (!panel || !panel.visible) return;
+  const p = payloads || buildViewPayloads(S, cfg, demoState());
+  panel.webview.postMessage(p.dashboard());
 }
 
-function paint() {
-  const groups = bySlice();
-  for (const ed of vscode.window.visibleTextEditors) {
-    const pills = [], ranges = { live: [], none: [], paused: [] };
-    for (let i = 0; i < ed.document.lineCount; i++) {
-      const line = ed.document.lineAt(i);
-      const m = /@varangian\s+(\S+)/.exec(line.text);
-      if (!m) continue;
-      const g = groups.find(x => x.slice === m[1] || x.slice.endsWith(m[1]));
-      const state = !S.connected ? 'paused' : g ? 'live' : 'none';
-      const text = state === 'paused' ? '\u00a0⚠ telemetry paused (daemon offline)\u00a0'
-        : state === 'live' ? `\u00a0◆ ${usd(g.usd)}/hr · ${g.gco2.toFixed(1)} gCO₂eq/hr · ${g.water.toFixed(2)} L/hr\u00a0`
-        : '\u00a0◆ no telemetry for this slice\u00a0';
-      const st = STATE_STYLE[state];
-      ranges[state].push(line.range);
-      pills.push({ range: line.range, renderOptions: { after: {
-        contentText: text, color: new vscode.ThemeColor(st.c),
-        backgroundColor: `rgba(${st.rgb},0.14)`, border: `1px solid rgba(${st.rgb},0.55)`,
-        margin: '0 0 0 1.5em', fontWeight: '600', fontStyle: 'normal' } } });
+function openConsole(tab) {
+  if (tab) lastDashboardTab = tab;
+  if (panel) {
+    panel.reveal();
+    if (tab) panel.webview.postMessage({ type: 'switchTab', tab });
+    postDashboard();
+    return;
+  }
+  // Omit retainContextWhenHidden to avoid holding idle Chromium RAM when the tab is hidden.
+  panel = vscode.window.createWebviewPanel(
+    'varangianConsole', 'Varangian: FinOps Studio',
+    { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false },
+    { enableScripts: true, localResourceRoots: [vscode.Uri.file(path.join(ext.extensionPath, 'media'))] }
+  );
+  panel.webview.html = renderShell(panel.webview, 'dashboard', 'dashboard.js');
+  panel.webview.onDidReceiveMessage(m => handleWebviewMsg(m, () => {
+    if (lastDashboardTab && lastDashboardTab !== 'overview') {
+      panel.webview.postMessage({ type: 'switchTab', tab: lastDashboardTab });
     }
-    ed.setDecorations(deco, pills);
-    for (const k of Object.keys(lineDeco)) ed.setDecorations(lineDeco[k], ranges[k]);
-  }
-}
-
-// ---------- webview ----------
-function buildState() {
-  return { connected: S.connected, profile: S.profile && S.profile.instance, rate: S.rate,
-    intervalMs: S.batch && S.batch.interval_ms, ts: S.batch && S.batch.ts_ms,
-    procs: S.batch ? S.batch.processes : [], recs: S.recs, history: S.history, log: S.log, energy: cfg.energy };
-}
-function postState() { if (panel) panel.webview.postMessage(buildState()); }
-
-function openConsole() {
-  if (panel) { panel.reveal(); return; }
-  panel = vscode.window.createWebviewPanel('varangianConsole', 'Varangian: Telemetry Console',
-    { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false }, { enableScripts: true, retainContextWhenHidden: true });
-  const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  panel.webview.html = fs.readFileSync(path.join(ext.extensionPath, 'media', 'console.html'), 'utf8')
-    .split('{{nonce}}').join(nonce).split('{{csp}}').join(panel.webview.cspSource);
-  panel.webview.onDidReceiveMessage(m => {
-    if (m.type === 'ready') postState();
-    else if (m.type === 'remediate') remediate(m.slice);
-    else if (m.type === 'connect') connect();
-  });
+    postDashboard();
+  }));
+  panel.onDidChangeViewState(() => { if (panel && panel.visible) postDashboard(); });
   panel.onDidDispose(() => { panel = undefined; });
 }
 
-function pushAll() { tree.refresh(); updateStatus(); paint(); postState(); }
+// ---------- status bar ----------
+function updateStatus() {
+  if (S.connected && S.summary) {
+    const t = S.summary.totals;
+    const nAnom = S.summary.anomalies.length;
+    const alertPart = nAnom ? ` · $(warning) ${nAnom}` : '';
+    status.text = `$(pulse) Varangian: ${usd(t.usdHr)}/hr (${usdMo(t.usdMo)}/mo)${alertPart}`;
+    status.backgroundColor = nAnom ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
+    status.tooltip = `Attributed burn: ${usd(t.usdHr)}/hr (${usdMo(t.usdMo)}/mo)\nCarbon: ${t.gco2Hr.toFixed(1)} gCO₂eq/hr · Water: ${t.waterHr.toFixed(2)} L/hr\nClick to open FinOps Studio`;
+  } else if (S.connected) {
+    status.text = '$(sync~spin) Varangian: waiting for telemetry';
+    status.backgroundColor = undefined;
+    status.tooltip = 'Connecting to host telemetry stream';
+  } else {
+    status.text = '$(debug-disconnect) Varangian: Disconnected';
+    status.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
+    status.tooltip = 'Daemon offline — click to open FinOps Studio or reconnect';
+  }
+}
+
+// ---------- editor UX: markers, decorations, diagnostics, CodeLens, Hover ----------
+function findMarkers(doc) {
+  const out = [];
+  for (let i = 0; i < doc.lineCount; i++) {
+    const line = doc.lineAt(i);
+    const m = /@varangian\s+(\S+)/.exec(line.text);
+    if (m) out.push({ line, token: m[1] });
+  }
+  return out;
+}
+
+function paintEditors(editors) {
+  const slices = S.summary ? S.summary.slices : [];
+  for (const ed of editors) {
+    const pills = [];
+    const ranges = { live: [], anom: [], none: [], paused: [] };
+    const docDiags = [];
+
+    for (const { line, token } of findMarkers(ed.document)) {
+      const g = matchSlice(slices, token);
+      const hasAnom = !!(g && g.anomalies.length);
+      const state = !S.connected ? 'paused' : !g ? 'none' : hasAnom ? 'anom' : 'live';
+      const text = state === 'paused' ? '\u00a0⚠ telemetry paused (daemon offline)\u00a0'
+        : state === 'none' ? '\u00a0◆ no telemetry for this slice\u00a0'
+        : hasAnom
+          ? `\u00a0▲ ${usd(g.usdHr)}/hr (${usdMo(g.usdMo)}/mo) · ${g.anomalies[0].title}\u00a0`
+          : `\u00a0◆ ${usd(g.usdHr)}/hr (${usdMo(g.usdMo)}/mo) · ${g.gco2.toFixed(1)} gCO₂eq/hr\u00a0`;
+      const st = STATE_STYLE[state];
+      ranges[state].push(line.range);
+      pills.push({
+        range: line.range,
+        renderOptions: {
+          after: {
+            contentText: text, color: new vscode.ThemeColor(st.c),
+            backgroundColor: `rgba(${st.rgb},0.14)`, border: `1px solid rgba(${st.rgb},0.55)`,
+            margin: '0 0 0 1.5em', fontWeight: '600', fontStyle: 'normal'
+          }
+        }
+      });
+
+      if (S.connected && hasAnom) {
+        for (const a of g.anomalies) {
+          const d = new vscode.Diagnostic(line.range, `${a.title}: ${a.detail}`, vscode.DiagnosticSeverity.Warning);
+          d.source = 'Varangian FinOps';
+          d.code = a.code;
+          docDiags.push(d);
+        }
+      }
+    }
+
+    ed.setDecorations(deco, pills);
+    for (const k of Object.keys(lineDeco)) ed.setDecorations(lineDeco[k], ranges[k]);
+    diags.set(ed.document.uri, docDiags);
+  }
+}
+
+function schedulePaintForDoc(doc) {
+  clearTimeout(paintTimer);
+  paintTimer = setTimeout(() => {
+    const targets = vscode.window.visibleTextEditors.filter(e => e.document === doc);
+    if (targets.length) paintEditors(targets);
+    if (codeLens) codeLens.refresh();
+  }, 150);
+}
+
+class VarangianCodeLens {
+  constructor() { this._e = new vscode.EventEmitter(); this.onDidChangeCodeLenses = this._e.event; }
+  refresh() { this._e.fire(); }
+  provideCodeLenses(doc) {
+    const lenses = [];
+    const slices = S.summary ? S.summary.slices : [];
+    for (const { line, token } of findMarkers(doc)) {
+      const g = matchSlice(slices, token);
+      if (!S.connected) {
+        lenses.push(new vscode.CodeLens(line.range, { title: '$(debug-disconnect) Varangian offline — Connect', command: 'varangian.connect' }));
+        continue;
+      }
+      if (!g) continue;
+      lenses.push(new vscode.CodeLens(line.range, {
+        title: `$(graph) ${usd(g.usdHr)}/hr (${usdMo(g.usdMo)}/mo) · ${g.gco2.toFixed(1)} gCO₂eq/hr`,
+        command: 'varangian.openConsole'
+      }));
+      lenses.push(new vscode.CodeLens(line.range, {
+        title: '$(zap) Remediate',
+        command: 'varangian.remediate',
+        arguments: [g.slice]
+      }));
+      if (g.anomalies.length) {
+        lenses.push(new vscode.CodeLens(line.range, {
+          title: `$(warning) ${g.anomalies[0].title}`,
+          command: 'varangian.openConsole'
+        }));
+      }
+    }
+    return lenses;
+  }
+}
+
+function provideHover(doc, pos) {
+  const line = doc.lineAt(pos.line);
+  const m = /@varangian\s+(\S+)/.exec(line.text);
+  if (!m) return null;
+  const slices = S.summary ? S.summary.slices : [];
+  const g = matchSlice(slices, m[1]);
+  const md = new vscode.MarkdownString('', true);
+  md.isTrusted = true;
+  if (!S.connected) {
+    md.appendMarkdown(`**Project Varangian** — Daemon disconnected.\n\n[$(plug) Connect](command:varangian.connect)`);
+    return new vscode.Hover(md, line.range);
+  }
+  if (!g) {
+    md.appendMarkdown(`**Project Varangian** — No live telemetry matched \`${m[1]}\`.`);
+    return new vscode.Hover(md, line.range);
+  }
+  md.appendMarkdown(`### $(shield) ${g.slice}\n\n`);
+  if (g.anomalies.length) {
+    md.appendMarkdown(`$(warning) **${g.anomalies[0].title}** — ${g.anomalies[0].detail}\n\n`);
+  }
+  md.appendMarkdown(`| Category | Hourly | Monthly (×730h) |\n| :--- | ---: | ---: |\n`);
+  for (const [label, key] of [['Compute', 'compute'], ['Memory', 'memory'], ['Storage', 'storage'], ['Network', 'network']]) {
+    md.appendMarkdown(`| ${label} | \`${usd(g.cat[key])}/hr\` | \`${usdMo(g.cat[key] * cfg.hoursPerMonth)}/mo\` |\n`);
+  }
+  md.appendMarkdown(`| **Total** | **\`${usd(g.usdHr)}/hr\`** | **\`${usdMo(g.usdMo)}/mo\`** |\n\n`);
+  md.appendMarkdown(`GreenOps: \`${g.gco2.toFixed(1)} gCO₂eq/hr\` · \`${g.water.toFixed(2)} L/hr\` · ${g.pids.length} PID(s)\n\n`);
+  const remArg = encodeURIComponent(JSON.stringify([g.slice]));
+  md.appendMarkdown(`[$(graph) Open FinOps Studio](command:varangian.openConsole) &nbsp;|&nbsp; [$(zap) Remediate Slice](command:varangian.remediate?${remArg})`);
+  return new vscode.Hover(md, line.range);
+}
+
+// ---------- fan-out ----------
+function pushAll() {
+  updateStatus();
+  paintEditors(vscode.window.visibleTextEditors);
+  if (codeLens) codeLens.refresh();
+  const payloads = buildViewPayloads(S, cfg, demoState());
+  if (sidebarProvider) sidebarProvider.post(payloads);
+  if (panelProvider) panelProvider.post(payloads);
+  postDashboard(payloads);
+}
 
 function activate(context) {
   ext = context;
-  tree = new Tree();
+  shellTemplate = fs.readFileSync(path.join(ext.extensionPath, 'media', 'console.html'), 'utf8');
+
   status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   status.command = 'varangian.openConsole';
   status.show();
+
+  diags = vscode.languages.createDiagnosticCollection('varangian');
   deco = vscode.window.createTextEditorDecorationType({});
   for (const k of Object.keys(STATE_STYLE)) {
     const st = STATE_STYLE[k];
     lineDeco[k] = vscode.window.createTextEditorDecorationType({
       isWholeLine: true, backgroundColor: `rgba(${st.rgb},0.08)`,
-      borderWidth: '0 0 0 3px', borderStyle: 'solid', borderColor: new vscode.ThemeColor(st.c) });
+      borderWidth: '0 0 0 3px', borderStyle: 'solid', borderColor: new vscode.ThemeColor(st.c)
+    });
   }
-  context.subscriptions.push(status, deco, lineDeco.live, lineDeco.none, lineDeco.paused,
-    vscode.window.createTreeView('varangian.cgroups', { treeDataProvider: tree }),
+
+  sidebarProvider = new LazyWebviewProvider('sidebar', 'sidebar.js', 'sidebar');
+  panelProvider = new LazyWebviewProvider('panel', 'panel.js', 'panel');
+  codeLens = new VarangianCodeLens();
+
+  context.subscriptions.push(
+    status, diags, deco, lineDeco.live, lineDeco.anom, lineDeco.none, lineDeco.paused,
+    vscode.window.registerWebviewViewProvider('varangian.sidebar', sidebarProvider),
+    vscode.window.registerWebviewViewProvider('varangian.panel', panelProvider),
+    vscode.languages.registerCodeLensProvider({ scheme: 'file' }, codeLens),
+    vscode.languages.registerHoverProvider({ scheme: 'file' }, { provideHover }),
     vscode.commands.registerCommand('varangian.connect', connect),
-    vscode.commands.registerCommand('varangian.disconnect', () => { if (transport) transport.disconnect(); }),
+    vscode.commands.registerCommand('varangian.disconnect', disconnect),
     vscode.commands.registerCommand('varangian.openConsole', openConsole),
     vscode.commands.registerCommand('varangian.remediate', remediate),
-    vscode.window.onDidChangeVisibleTextEditors(paint),
-    vscode.workspace.onDidChangeTextDocument(paint));
+    vscode.commands.registerCommand('varangian.demoSpike', () => toggleDemoSpike()),
+    vscode.commands.registerCommand('varangian.demoReset', resetDemo),
+    vscode.window.onDidChangeVisibleTextEditors(eds => paintEditors(eds)),
+    vscode.workspace.onDidChangeTextDocument(e => schedulePaintForDoc(e.document))
+  );
+
   updateStatus();
   connect();
 }
 
-function deactivate() { if (transport) transport.disconnect(); }
+function deactivate() {
+  clearTimeout(paintTimer);
+  if (transport) transport.disconnect();
+}
+
 module.exports = { activate, deactivate };
