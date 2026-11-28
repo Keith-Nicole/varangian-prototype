@@ -1,0 +1,10 @@
+{
+  "formatVersion": "v1.0",
+  "disclaimer": "MOCK DATA",
+  "regions": {
+    "ap-southeast-1": {
+      "regionCode": "ap-southeast-1",
+      "currentVersionUrl": "/offers/v1.0/aws/AmazonEC2/20261101000000/ap-southeast-1/index.json"
+    }
+  }
+}

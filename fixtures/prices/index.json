@@ -1,0 +1,13 @@
+{
+  "formatVersion": "v1.0",
+  "disclaimer": "MOCK DATA",
+  "publicationDate": "2026-11-01T00:00:00Z",
+  "offers": {
+    "AmazonEC2": {
+      "offerCode": "AmazonEC2",
+      "versionIndexUrl": "/offers/v1.0/aws/AmazonEC2/index.json",
+      "currentVersionUrl": "/offers/v1.0/aws/AmazonEC2/current/index.json",
+      "currentRegionIndexUrl": "/offers/v1.0/aws/AmazonEC2/current/region_index.json"
+    }
+  }
+}

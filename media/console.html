@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{csp}} 'unsafe-inline'; script-src 'nonce-{{nonce}}';">
+<style>
+:root{
+  /* One palette for every tab. Theme-aware where VS Code provides the colour. */
+  --c-cpu:var(--vscode-charts-blue,#4e9eff);
+  --c-mem:var(--vscode-charts-purple,#a371f7);
+  --c-disk:var(--vscode-charts-green,#3fb950);
+  --c-tx:var(--vscode-charts-orange,#f0883e);
+  --c-rx:var(--vscode-charts-yellow,#e3b341);
+  --c-cost:var(--vscode-charts-yellow,#e3b341);
+  --c-carbon:var(--vscode-charts-green,#3fb950);
+  --c-water:#2bb6c9;
+  --c-err:var(--vscode-charts-red,#f85149);
+  --c-zap:var(--vscode-charts-yellow,#f5c542);
+  --c-pid:var(--vscode-textLink-foreground,#4e9eff);
+}
+body{font:12px var(--vscode-editor-font-family,monospace);color:var(--vscode-foreground);background:var(--vscode-editor-background);margin:0;padding:10px 14px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--vscode-panel-border);margin-bottom:10px}
+.tab{padding:6px 12px;cursor:pointer;opacity:.7;border-bottom:2px solid transparent}
+.tab.on{opacity:1;border-color:var(--vscode-focusBorder)}
+.banner{background:var(--vscode-inputValidation-warningBackground);border:1px solid var(--vscode-inputValidation-warningBorder);padding:6px 10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+button{background:var(--vscode-button-background);color:var(--vscode-button-foreground);border:0;padding:3px 10px;cursor:pointer}
+button.rem{background:color-mix(in srgb,var(--c-zap) 16%,transparent);color:var(--c-zap);border:1px solid var(--c-zap);font-weight:600}
+button.rem:hover{background:color-mix(in srgb,var(--c-zap) 30%,transparent)}
+.bolt{color:var(--c-zap)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.card{border:1px solid var(--vscode-panel-border);padding:8px 10px}
+.card .k{opacity:.7;font-size:11px;text-transform:uppercase}.card .v{font-size:18px;margin-top:2px;font-weight:600}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--vscode-panel-border);white-space:nowrap}
+th{opacity:.7;font-weight:normal;font-size:11px;text-transform:uppercase}
+th.ch{opacity:1;font-weight:600}
+td.num{font-weight:600}
+.dim{opacity:.6}
+.wrap{overflow-x:auto}
+.tag{border:1px solid;padding:0 6px;margin-right:3px;font-size:11px;border-radius:3px;font-weight:600}
+.bar{display:flex;height:8px;background:var(--vscode-panel-border);min-width:120px}
+.sw{display:inline-block;width:9px;height:9px;margin-right:4px}
+h3{margin:14px 0 6px;font-size:12px;text-transform:uppercase;opacity:.8}
+.k-ACK{color:var(--c-disk)}.k-REJECTED,.k-DISCONNECTED{color:var(--c-err)}.k-SENT{color:var(--c-zap)}.k-CONNECTED{color:var(--c-cpu)}
+</style></head><body>
+<div id="banner"></div>
+<div class="tabs" id="tabs"></div>
+<div id="view">Waiting for telemetry…</div>
+<script nonce="{{nonce}}">
+const vscode = acquireVsCodeApi();
+let S = null, tab = 'live';
+const TABS = [['live','Live Telemetry'],['cost','Cost Breakdown'],['carbon','Carbon & Water'],['rem','Remediation']];
+const COL = { compute:'--c-cpu', memory:'--c-mem', storage:'--c-disk', network:'--c-tx' };
+const SVC = { AmazonEC2:'--c-cpu', AmazonEBS:'--c-disk', AmazonEFS:'--c-disk', AmazonRDS:'--c-mem', AmazonElastiCache:'--c-mem',
+  AmazonS3:'--c-cost', AmazonDynamoDB:'--c-water', CrossAZTransfer:'--c-tx', PublicInternetEgress:'--c-err' };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fb = n => n >= 1073741824 ? (n/1073741824).toFixed(2)+' GB' : n >= 1048576 ? (n/1048576).toFixed(1)+' MB' : n >= 1024 ? (n/1024).toFixed(1)+' KB' : n+' B';
+const usd = n => '$' + n.toFixed(4);
+const sum = (a, f) => a.reduce((x, r) => x + f(r), 0);
+const clr = c => c ? `style="color:var(${c})"` : '';
+const card = (k, v, sub, c) => `<div class="card"${c ? ` style="border-left:3px solid var(${c})"` : ''}><div class="k">${k}</div><div class="v" ${clr(c)}>${v}</div>${sub ? `<div class="k">${sub}</div>` : ''}</div>`;
+const th = (l, c) => c ? `<th class="ch" style="color:var(${c});border-bottom:2px solid var(${c})">${l}</th>` : `<th>${l}</th>`;
+const td = (v, c) => c ? `<td class="num" style="color:var(${c})">${v}</td>` : `<td>${v}</td>`;
+const time = ms => new Date(ms).toISOString().slice(11, 19);
+const tag = s => { const c = SVC[s] || '--c-cpu'; return `<span class="tag" style="color:var(${c});border-color:var(${c});background:color-mix(in srgb,var(${c}) 14%,transparent)">${esc(s)}</span>`; };
+
+function slices() {
+  const m = {};
+  for (const r of S.recs) {
+    const g = m[r.slice] || (m[r.slice] = { slice: r.slice, usd: 0, gco2: 0, water: 0, cat: { compute:0, memory:0, storage:0, network:0 } });
+    g.usd += r.usdPerHr; g.gco2 += r.gCO2PerHr; g.water += r.waterLPerHr;
+    for (const k in g.cat) g.cat[k] += r.catHr[k];
+  }
+  return Object.values(m).sort((a, b) => b.usd - a.usd);
+}
+function stack(cat, total) {
+  return `<div class="bar">${Object.keys(COL).map(k => `<div style="width:${total ? cat[k]/total*100 : 0}%;background:var(${COL[k]})"></div>`).join('')}</div>`;
+}
+const legend = () => Object.keys(COL).map(k => `<span class="sw" style="background:var(${COL[k]})"></span><span ${clr(COL[k])}>${k}</span>`).join(' &nbsp; ');
+
+function live() {
+  const rows = S.procs.map(p => {
+    const d = p.disk.reduce((a, x) => ({ r: a.r + x.read_bytes, w: a.w + x.write_bytes, ro: a.ro + x.read_ops, wo: a.wo + x.write_ops }), { r:0, w:0, ro:0, wo:0 });
+    const n = p.net.reduce((a, x) => ({ tx: a.tx + x.tx_bytes, rx: a.rx + x.rx_bytes }), { tx:0, rx:0 });
+    const svc = [...new Set([...p.disk.map(x => x.service), ...p.net.map(x => x.service)])];
+    return `<tr><td class="dim">${time(S.ts)}</td><td><b>${esc(p.slice)}</b></td>${td(p.pid, '--c-pid')}<td><b>${esc(p.comm)}</b></td>${td(p.cpu_ns.toLocaleString(), '--c-cpu')}${td(p.rss_bytes.toLocaleString(), '--c-mem')}${td(fb(d.r) + ' / ' + fb(d.w), '--c-disk')}${td(d.ro + ' / ' + d.wo, '--c-disk')}<td class="num"><span ${clr('--c-tx')}>${fb(n.tx)}</span> / <span ${clr('--c-rx')}>${fb(n.rx)}</span></td><td>${svc.map(tag).join('')}</td></tr>`;
+  }).join('');
+  const host = S.profile ? `${S.profile.type} · ${S.profile.region} · ${S.profile.az}` : '—';
+  return `<div class="cards">${card('Host (handshake)', esc(host), null, '--c-pid')}${card('Total cost', usd(sum(S.recs, r => r.usdPerHr)) + ' /hr', null, '--c-cost')}${card('Carbon', sum(S.recs, r => r.gCO2PerHr).toFixed(1) + ' gCO₂eq/hr', null, '--c-carbon')}${card('Water', sum(S.recs, r => r.waterLPerHr).toFixed(2) + ' L/hr', null, '--c-water')}${card('Monitored PIDs', S.procs.length, 'interval ' + S.intervalMs + ' ms', '--c-mem')}</div>
+  <div class="wrap"><table><tr>${th('Time')}${th('Slice')}${th('PID', '--c-pid')}${th('Process')}${th('CPU Δ ns', '--c-cpu')}${th('RSS bytes', '--c-mem')}${th('Disk R / W', '--c-disk')}${th('Disk ops R / W', '--c-disk')}<th class="ch" style="border-bottom:2px solid var(--c-tx)"><span ${clr('--c-tx')}>Net TX</span> / <span ${clr('--c-rx')}>RX</span></th>${th('AWS service', '--c-water')}</tr>${rows}</table></div>`;
+}
+function cost() {
+  const c = k => sum(S.recs, r => r.catHr[k]), tot = sum(S.recs, r => r.usdPerHr);
+  const H = S.history, W = 600, Ht = 140, bw = W / 60;
+  const mx = Math.max(1e-9, ...H.map(h => h.compute + h.memory + h.storage + h.network));
+  const bars = H.map((h, i) => { let y = Ht; return Object.keys(COL).map(k => { const ph = h[k] / mx * (Ht - 6); y -= ph; return `<rect x="${(i + 60 - H.length) * bw}" y="${y}" width="${bw - 1}" height="${ph}" style="fill:var(${COL[k]})"/>`; }).join(''); }).join('');
+  const rows = slices().map(g => `<tr><td><b>${esc(g.slice)}</b></td>${td(usd(g.usd) + '/hr', '--c-cost')}<td>${stack(g.cat, g.usd)}</td></tr>`).join('');
+  return `<div class="cards">${card('Total', usd(tot) + ' /hr', null, '--c-cost')}${Object.keys(COL).map(k => card(k, usd(c(k)) + ' /hr', null, COL[k])).join('')}</div>
+  <h3>Cost over time by category (per 2 s window)</h3><svg viewBox="0 0 ${W} ${Ht}" width="100%" style="max-height:180px;border:1px solid var(--vscode-panel-border)">${bars}</svg><div>${legend()}</div>
+  <h3>Top cost services (hourly synthesized)</h3><table><tr>${th('Slice')}${th('Cost', '--c-cost')}${th('Split')}</tr>${rows}</table>
+  <p style="opacity:.7">9:1 split: 90% of instance price to vCPU, 10% to memory (assumption). Storage = share of provisioned gp3 cost by IOPS. Network = TX bytes on PublicInternetEgress and CrossAZTransfer.</p>`;
+}
+function carbon() {
+  const e = S.energy, g = slices(), mx = Math.max(1e-9, ...g.map(x => x.gco2));
+  const rows = g.map(x => `<tr><td><b>${esc(x.slice)}</b></td>${td(x.gco2.toFixed(2) + ' gCO₂eq/hr', '--c-carbon')}${td(x.water.toFixed(3) + ' L/hr', '--c-water')}<td><div class="bar"><div style="width:${x.gco2/mx*100}%;background:var(--c-carbon)"></div></div></td></tr>`).join('');
+  return `<div class="cards">${card('Carbon rate', sum(S.recs, r => r.gCO2PerHr).toFixed(1) + ' gCO₂eq/hr', null, '--c-carbon')}${card('Water', sum(S.recs, r => r.waterLPerHr).toFixed(2) + ' L/hr', null, '--c-water')}${card('Grid intensity', e.gco2Kwh + ' gCO₂eq/kWh', 'config (mock)', '--c-cost')}${card('PUE · WUE', e.pue + ' · ' + e.wue, 'config (mock)', '--c-mem')}</div>
+  <h3>Per-service carbon and water</h3><table><tr>${th('Slice')}${th('Carbon', '--c-carbon')}${th('Water', '--c-water')}${th('')}</tr>${rows}</table>
+  <p style="opacity:.7">Energy = [(Pmin·share + (Pmax−Pmin)·util)·PUE]·Δt. Constants come from src/config.js and are placeholders.</p>`;
+}
+function rem() {
+  const rows = slices().map(g => `<tr><td><b>${esc(g.slice)}</b></td>${td(usd(g.usd) + '/hr', '--c-cost')}<td><button class="rem" data-slice="${esc(g.slice)}"><span class="bolt">⚡</span> Remediate…</button></td></tr>`).join('');
+  const log = S.log.map(l => `<tr><td class="dim">${l.t}</td><td class="k-${l.kind}"><b>${l.kind}</b></td><td>${esc(l.text)}</td></tr>`).join('');
+  return `<h3>Slices</h3><table><tr>${th('Slice')}${th('Cost', '--c-cost')}${th('')}</tr>${rows}</table>
+  <h3>Remediation log</h3><table><tr>${th('Time')}${th('Event')}${th('Detail')}</tr>${log}</table>
+  <p style="opacity:.7">Try ssh.service to see the allowlist reject a protected target.</p>`;
+}
+
+function render() {
+  if (!S) return;
+  document.getElementById('banner').innerHTML = S.connected ? '' : '<div class="banner"><span>⚠ Daemon disconnected. Telemetry paused.</span><button id="reconnect">Connect</button></div>';
+  document.getElementById('tabs').innerHTML = TABS.map(([k, n]) => `<div class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</div>`).join('');
+  const ready = S.recs.length;
+  document.getElementById('view').innerHTML = !ready && tab !== 'rem' ? 'Waiting for telemetry…' : ({ live, cost, carbon, rem })[tab]();
+}
+document.addEventListener('click', e => {
+  const t = e.target, a = t.closest && t.closest('[data-tab]'), b = t.closest && t.closest('[data-slice]'), r = t.closest && t.closest('#reconnect');
+  if (a) { tab = a.dataset.tab; render(); }
+  else if (b) vscode.postMessage({ type: 'remediate', slice: b.dataset.slice });
+  else if (r) vscode.postMessage({ type: 'connect' });
+});
+window.addEventListener('message', e => { S = e.data; render(); });
+vscode.postMessage({ type: 'ready' });
+</script></body></html>

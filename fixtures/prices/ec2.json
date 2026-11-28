@@ -1,0 +1,124 @@
+{
+  "formatVersion": "v1.0",
+  "disclaimer": "MOCK DATA - placeholder prices",
+  "offerCode": "AmazonEC2",
+  "products": {
+    "MOCKC52XL": {
+      "sku": "MOCKC52XL",
+      "productFamily": "Compute Instance",
+      "attributes": {
+        "instanceType": "c5.2xlarge",
+        "vcpu": "8",
+        "memory": "16 GiB",
+        "operatingSystem": "Linux",
+        "tenancy": "Shared",
+        "location": "Asia Pacific (Singapore)"
+      }
+    },
+    "MOCKC5XL": {
+      "sku": "MOCKC5XL",
+      "productFamily": "Compute Instance",
+      "attributes": {
+        "instanceType": "c5.xlarge",
+        "vcpu": "4",
+        "memory": "8 GiB",
+        "operatingSystem": "Linux",
+        "tenancy": "Shared",
+        "location": "Asia Pacific (Singapore)"
+      }
+    },
+    "MOCKGP3": {
+      "sku": "MOCKGP3",
+      "productFamily": "Storage",
+      "attributes": {
+        "volumeApiName": "gp3",
+        "location": "Asia Pacific (Singapore)"
+      }
+    },
+    "MOCKOUT": {
+      "sku": "MOCKOUT",
+      "productFamily": "Data Transfer",
+      "attributes": {
+        "transferType": "AWS Outbound",
+        "location": "Asia Pacific (Singapore)"
+      }
+    },
+    "MOCKAZ": {
+      "sku": "MOCKAZ",
+      "productFamily": "Data Transfer",
+      "attributes": {
+        "transferType": "IntraRegion",
+        "location": "Asia Pacific (Singapore)"
+      }
+    }
+  },
+  "terms": {
+    "OnDemand": {
+      "MOCKC52XL": {
+        "MOCKC52XL.JRTCKXETXF": {
+          "offerTermCode": "JRTCKXETXF",
+          "priceDimensions": {
+            "MOCKC52XL.JRTCKXETXF.6YS6EN2CT7": {
+              "unit": "Hrs",
+              "pricePerUnit": {
+                "USD": "0.3880000000"
+              }
+            }
+          }
+        }
+      },
+      "MOCKC5XL": {
+        "MOCKC5XL.JRTCKXETXF": {
+          "offerTermCode": "JRTCKXETXF",
+          "priceDimensions": {
+            "MOCKC5XL.JRTCKXETXF.6YS6EN2CT7": {
+              "unit": "Hrs",
+              "pricePerUnit": {
+                "USD": "0.1940000000"
+              }
+            }
+          }
+        }
+      },
+      "MOCKGP3": {
+        "MOCKGP3.JRTCKXETXF": {
+          "offerTermCode": "JRTCKXETXF",
+          "priceDimensions": {
+            "MOCKGP3.JRTCKXETXF.6YS6EN2CT7": {
+              "unit": "GB-Mo",
+              "pricePerUnit": {
+                "USD": "0.0960000000"
+              }
+            }
+          }
+        }
+      },
+      "MOCKOUT": {
+        "MOCKOUT.JRTCKXETXF": {
+          "offerTermCode": "JRTCKXETXF",
+          "priceDimensions": {
+            "MOCKOUT.JRTCKXETXF.6YS6EN2CT7": {
+              "unit": "GB",
+              "pricePerUnit": {
+                "USD": "0.1200000000"
+              }
+            }
+          }
+        }
+      },
+      "MOCKAZ": {
+        "MOCKAZ.JRTCKXETXF": {
+          "offerTermCode": "JRTCKXETXF",
+          "priceDimensions": {
+            "MOCKAZ.JRTCKXETXF.6YS6EN2CT7": {
+              "unit": "GB",
+              "pricePerUnit": {
+                "USD": "0.0100000000"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

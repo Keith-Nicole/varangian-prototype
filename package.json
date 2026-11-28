@@ -1,0 +1,89 @@
+{
+  "name": "varangian",
+  "displayName": "Project Varangian (prototype)",
+  "description": "Mock-data frontend prototype: per-process cost and carbon next to your code.",
+  "version": "0.0.1",
+  "publisher": "varangian",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "scripts": {
+    "fixtures": "node scripts/generate-fixtures.js",
+    "test": "node scripts/smoke-test.js",
+    "test:ui": "node scripts/ui-render-test.js"
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "varangian",
+          "title": "Varangian: Observability",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "varangian": [
+        {
+          "id": "varangian.cgroups",
+          "name": "Services & Process Cgroups"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "varangian.connect",
+        "title": "Varangian: Connect",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "varangian.disconnect",
+        "title": "Varangian: Disconnect",
+        "icon": "$(debug-disconnect)"
+      },
+      {
+        "command": "varangian.openConsole",
+        "title": "Varangian: Open Telemetry Console",
+        "icon": "$(graph)"
+      },
+      {
+        "command": "varangian.remediate",
+        "title": "Varangian: Remediate Slice…",
+        "icon": {
+          "light": "media/zap-light.svg",
+          "dark": "media/zap-dark.svg"
+        }
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "varangian.connect",
+          "when": "view == varangian.cgroups",
+          "group": "navigation@1"
+        },
+        {
+          "command": "varangian.disconnect",
+          "when": "view == varangian.cgroups",
+          "group": "navigation@2"
+        },
+        {
+          "command": "varangian.openConsole",
+          "when": "view == varangian.cgroups",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "varangian.remediate",
+          "when": "viewItem == slice",
+          "group": "inline"
+        }
+      ]
+    }
+  }
+}
