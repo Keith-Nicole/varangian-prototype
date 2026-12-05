@@ -25,6 +25,10 @@
   --warn: var(--vscode-editorWarning-foreground, var(--vscode-charts-yellow));
   --crit: var(--vscode-errorForeground, var(--vscode-charts-red));
 
+  /* Header hierarchy: soft accent tints, quieter than links/tabs. */
+  --title-fg: color-mix(in srgb, var(--accent) 55%, var(--vscode-foreground));
+  --header-fg: color-mix(in srgb, var(--accent) 35%, var(--vscode-foreground));
+
   /* Four-step chart palette: accent tints + neutral. */
   --cat-1: var(--accent);
   --cat-2: color-mix(in srgb, var(--accent) 62%, var(--fg));
@@ -214,7 +218,7 @@ button.active-toggle { color: var(--warn); border-color: var(--border); }
   margin: 0 0 var(--space-2);
   font-size: var(--fs-11);
   font-weight: 500;
-  color: var(--fg-muted);
+  color: var(--title-fg);
 }
 .card-title .hint, .kpi-hint { font-size: var(--fs-11); color: var(--fg-subtle); font-weight: 400; }
 .kpi-val {
@@ -340,7 +344,7 @@ button.active-toggle { color: var(--warn); border-color: var(--border); }
   border-bottom: 1px solid var(--border);
   font-size: var(--fs-11);
   font-weight: 500;
-  color: var(--fg-muted);
+  color: var(--title-fg);
 }
 .popover button { width: 100%; justify-content: flex-start; }
 
@@ -515,7 +519,7 @@ th {
   top: 0;
   z-index: 1;
   background: var(--bg-elev);
-  color: var(--fg-muted);
+  color: var(--header-fg);
   font-size: var(--fs-11);
   font-weight: 500;
 }
@@ -586,6 +590,11 @@ th.num, td.num { text-align: right; font-family: var(--font-mono); font-variant-
 }
 
 /* High contrast: rely on borders instead of tint. */
+body.vscode-high-contrast,
+body.vscode-high-contrast-light {
+  --title-fg: var(--vscode-foreground);
+  --header-fg: var(--vscode-foreground);
+}
 body.vscode-high-contrast .card,
 body.vscode-high-contrast-light .card {
   background: var(--vscode-editor-background);
