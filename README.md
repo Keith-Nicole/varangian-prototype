@@ -7,7 +7,7 @@ Zero-build, zero-dependency FinOps & GreenOps frontend for VS Code. Plain JavaSc
 2. Press **F5** (launch config "Run Varangian Prototype"). A second window opens on `demo/`.
 3. Click the shield icon in the Activity Bar for the **FinOps Control Center** sidebar. Telemetry starts automatically.
 4. Open the **Varangian Cost Pulse** tab in the bottom Panel (alongside Terminal/Output) for a live horizontal cost timeline and anomaly ticker.
-5. Open `demo/example.tf`: lines with `# @varangian <slice>` show live `$/hr` (`$/mo`), CodeLens actions, rich Hover cost breakdowns, and native Problems diagnostics on cost anomalies.
+5. Open `demo/example.tf`: lines with `# @varangian <slice>` show live `$/hr`, `$/mo`, and `gCO₂e/hr`, CodeLens actions, rich Hover cost breakdowns, and native Problems diagnostics on cost anomalies.
 6. Click the Status Bar item or run **Varangian: Open FinOps Studio** for the full 4-tab dashboard (`Cost Overview`, `Live Processes`, `Carbon & Water`, `Remediation & Audit`).
 7. Click ⚡ on any slice to remediate (`ThrottleCpu`, `ThrottleMemory`, or `KillCgroup`) and watch live mock spend drop. Try `ssh.service` to see the allowlist reject it.
 8. Use the collapsible **Mock Demo** menu (or Command Palette `Varangian Mock: Toggle Cross-AZ Spike` / `Reset Remediations`) during demos.
@@ -33,12 +33,14 @@ Replace `MockTransport` in `src/transport.js` with an `ssh2` (or future Protobuf
 ## Colour guide
 | Colour | Meaning |
 | --- | --- |
-| Blue | CPU (compute) |
-| Purple | RSS memory |
-| Green | Disk (storage) and carbon |
-| Orange | Network TX (network cost) and active cost alerts |
-| Yellow | Network RX, cost figures, and the ⚡ remediation icon and buttons |
-| Cyan | Water |
-| Red | Public internet egress tag, rejections, disconnects, anomaly markers |
+| Accent (theme link colour) | Interaction, selected tabs, compute and primary chart steps |
+| Accent tints | Memory, storage, and network chart steps; category splits |
+| Amber | Cost alerts, warnings, anomaly markers |
+| Red | Errors, rejected actions, disconnections |
+| Neutral greys | Surfaces, borders, secondary text, idle capacity, water |
 
-AWS service tags use the same hues (EBS green, RDS purple, S3 yellow, CrossAZTransfer orange, PublicInternetEgress red).
+Category and AWS service breakdowns use the four-step accent-tint palette; warning and critical tones are reserved for alert states.
+
+## Credits
+
+The bundled icon font (`media/codicon.ttf`) comes from the [`@vscode/codicons`](https://github.com/microsoft/vscode-codicons) npm package (v0.0.46-24, dev dependency). Codicons are © Microsoft Corporation and licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). The font file is redistributed unmodified.

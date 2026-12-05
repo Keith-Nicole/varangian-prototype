@@ -12,27 +12,28 @@
   app.innerHTML = `
     <div class="sb-head">
       <div class="brand">
-        <span class="brand-mark">${UI.icon('shield')}</span>
+        <span class="brand-mark">${UI.icon('shield', 'ic-lg')}</span>
         <div style="min-width:0">
           <div class="brand-name truncate">Varangian</div>
           <div class="brand-sub truncate" id="sb-host">Connecting…</div>
         </div>
       </div>
       <div class="toolbar">
+        <span class="pill" id="sb-status" role="status" aria-atomic="true"><span class="dot dot-live" id="sb-dot"></span><span id="sb-status-txt">Waiting</span></span>
         <button class="icon-btn" id="sb-open" title="Open FinOps Studio" aria-label="Open FinOps Studio">${UI.icon('external')}</button>
         <button class="icon-btn" id="sb-conn" title="Disconnect" aria-label="Toggle connection">${UI.icon('disconnect')}</button>
         <div class="demo-wrap" id="sb-demo-wrap" hidden>
           <button class="icon-btn" id="sb-demo-btn" title="Mock demo controls" aria-label="Mock demo controls" aria-expanded="false">${UI.icon('sliders')}</button>
           <div class="popover" id="sb-demo-pop" hidden>
-            <div class="popover-head">Mock Demo Controls</div>
+            <div class="popover-head">Mock demo</div>
             <button id="sb-demo-spike">${UI.icon('flame')} <span id="sb-spike-lbl">Inject Cross-AZ Spike</span></button>
-            <button id="sb-demo-reset">${UI.icon('reset')} Reset Remediations</button>
+            <button id="sb-demo-reset">${UI.icon('reset')} Reset remediations</button>
           </div>
         </div>
       </div>
     </div>
 
-    <div class="banner" id="sb-offline" style="--tone:var(--c-err)" hidden>
+    <div class="banner" id="sb-offline" style="--tone:var(--crit)" hidden>
       <div class="banner-left">
         ${UI.icon('alert')}
         <span class="banner-title">Daemon offline</span>
@@ -40,26 +41,26 @@
       <button class="primary" id="sb-reconnect">Connect</button>
     </div>
 
-    <div class="card card-accent sb-hero" style="--tone:var(--c-cost)">
-      <div class="card-title">
-        <span>Attributed Burn</span>
-        <span class="pill" id="sb-status" role="status" aria-atomic="true"><span class="dot dot-live" id="sb-dot"></span><span id="sb-status-txt">Waiting</span></span>
+    <div class="card sb-hero">
+      <div class="card-title" style="margin-bottom:6px">
+        <span>Attributed burn</span>
+        <span class="hint">hourly · projected</span>
       </div>
       <div class="sb-hero-row">
         <span class="sb-hero-val num" id="sb-hr">$0.0000/hr</span>
         <span class="sb-hero-mo num" id="sb-mo">$0.00/mo</span>
       </div>
-      <div id="sb-hero-stack" style="margin:7px 0 6px">${UI.stackHtml({ compute: 0, memory: 0, storage: 0, network: 0 }, 0, true)}</div>
-      <div class="kpi-sub">
-        <span class="num" style="color:var(--c-carbon)" id="sb-co2">0.0 gCO₂/hr</span>
-        <span class="muted">·</span>
-        <span class="num" style="color:var(--c-water)" id="sb-water">0.00 L/hr</span>
-        <span class="muted">·</span>
-        <span class="num muted" id="sb-idle">Idle $0.00/hr</span>
+      <div class="slice-bar" id="sb-hero-stack">${UI.stackHtml({ compute: 0, memory: 0, storage: 0, network: 0 }, 0, true)}</div>
+      <div class="sb-meta">
+        <span class="num" id="sb-co2">0.0 gCO₂/hr</span>
+        <span class="dot-sep">·</span>
+        <span class="num" id="sb-water">0.00 L/hr</span>
+        <span class="dot-sep">·</span>
+        <span class="num" id="sb-idle">Idle $0.00/hr</span>
       </div>
     </div>
 
-    <button class="banner" id="sb-anom" style="--tone:var(--c-tx);width:100%;text-align:left" hidden>
+    <button class="banner" id="sb-anom" style="--tone:var(--warn);width:100%;text-align:left" hidden>
       <div class="banner-left">
         ${UI.icon('alert')}
         <div style="min-width:0">
@@ -70,11 +71,11 @@
     </button>
 
     <div class="card-title" style="margin:10px 2px 6px">
-      <span>Services &amp; Cgroups</span>
+      <span>Services &amp; cgroups</span>
       <span class="num muted" id="sb-count">0 slices</span>
     </div>
     <div class="sb-list" id="sb-list"></div>
-    <div class="muted" id="sb-empty" style="padding:12px 4px;font-size:11.5px">Waiting for telemetry…</div>
+    <div class="muted" id="sb-empty" style="padding:12px 4px;font-size:11px">Waiting for telemetry…</div>
 
     <div class="overhead-bar">
       <span class="num" id="sb-overhead">Patch 0.00 ms · 0 B</span>
@@ -102,25 +103,25 @@
     div.innerHTML = `
       <div class="slice-top">
         <button class="slice-toggle" data-toggle="${UI.esc(sliceName)}" aria-expanded="false" title="${UI.esc(sliceName)}">
-          ${UI.icon('chevron', 'ic-sm chev')}
-          <span class="truncate" data-role="name">${UI.esc(UI.shortSlice(sliceName))}</span>
+          <span class="slice-name truncate" data-role="name">${UI.esc(UI.shortSlice(sliceName))}</span>
+          <span class="slice-rate num" data-role="hr"></span>
+          <span class="chev">${UI.icon('chevron', 'ic-sm')}</span>
         </button>
-        <button class="rem rem-xs" data-remediate="${UI.esc(sliceName)}" aria-label="Remediate ${UI.esc(sliceName)}" title="Remediate ${UI.esc(sliceName)}">
+        <button class="slice-action" data-remediate="${UI.esc(sliceName)}" aria-label="Remediate ${UI.esc(sliceName)}" title="Remediate ${UI.esc(sliceName)}">
           ${UI.icon('zap', 'ic-sm')}
         </button>
       </div>
-      <div class="slice-costs">
-        <span class="num" style="color:var(--c-cost);font-weight:700" data-role="hr"></span>
-        <span class="num muted" data-role="mo"></span>
+      <div class="slice-meta">
+        <span class="slice-mo num" data-role="mo"></span>
+        <span class="slice-chips" data-role="badges" hidden></span>
       </div>
-      <div data-role="stack">${UI.stackHtml({ compute: 0, memory: 0, storage: 0, network: 0 }, 0)}</div>
-      <div class="kpi-sub" data-role="badges" style="margin-top:5px" hidden></div>
+      <div class="slice-bar"><div class="svc-bar" data-role="bar"><span data-bar-fill style="width:0%"></span></div></div>
       <div class="slice-pids" data-role="pids" hidden></div>
     `;
     return div;
   }
 
-  function patchCard(card, g, ov, isProt) {
+  function patchCard(card, g, ov, isProt, total) {
     const isOpen = expanded.has(g.slice);
     const hasAnom = g.anomalies && g.anomalies.length > 0;
     const cls = 'slice-card' + (hasAnom ? ' has-anom' : '') + (isOpen ? ' open' : '');
@@ -130,14 +131,17 @@
     if (toggle) toggle.setAttribute('aria-expanded', String(isOpen));
     UI.setText(card.querySelector('[data-role="hr"]'), UI.usdHr(g.usdHr) + '/hr');
     UI.setText(card.querySelector('[data-role="mo"]'), UI.usdMo(g.usdMo) + '/mo');
-    UI.patchStack(card.querySelector('[data-role="stack"]'), g.cat, g.usdHr);
+    UI.setWidth(card.querySelector('[data-bar-fill]'), total > 0 ? (g.usdHr / total) * 100 : 0);
+    const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(g.cat[k])}/hr`).join(' · ');
+    const barWrap = card.querySelector('[data-role="bar"]');
+    if (barWrap) barWrap.setAttribute('title', `${UI.shortSlice(g.slice)} — ${split}`);
 
     const badges = card.querySelector('[data-role="badges"]');
     const tags = [];
-    if (hasAnom) tags.push(`<span class="pill pill-tone" style="--tone:var(--c-tx)">${UI.icon('alert', 'ic-sm')} ${UI.esc(g.anomalies[0].title)}</span>`);
+    if (hasAnom) tags.push(`<span class="chip chip-warn"><span class="warn-dot"></span>${UI.esc(g.anomalies[0].title)}</span>`);
     const ovTxt = UI.overrideLabel(ov);
-    if (ovTxt) tags.push(`<span class="pill pill-tone" style="--tone:var(--c-cpu)">${UI.esc(ovTxt)}</span>`);
-    if (isProt) tags.push(`<span class="pill muted">Protected</span>`);
+    if (ovTxt) tags.push(`<span class="chip">${UI.esc(ovTxt)}</span>`);
+    if (isProt) tags.push(`<span class="chip">${UI.icon('lock', 'ic-sm')} Protected</span>`);
     const badgeHtml = tags.join('');
     UI.setHidden(badges, !badgeHtml);
     if (badgeHtml) UI.setHtml(badges, badgeHtml);
@@ -145,10 +149,13 @@
     const pidsEl = card.querySelector('[data-role="pids"]');
     UI.setHidden(pidsEl, !isOpen);
     if (isOpen) {
-      const html = (g.pids || []).map(p =>
+      const cats = UI.CAT_KEYS.map(k =>
+        `<div class="cat-row"><span>${UI.CAT_LABEL[k]}</span><span class="num">${UI.usdHr(g.cat[k])}</span></div>`
+      ).join('');
+      const pids = (g.pids || []).map(p =>
         `<div class="pid-row"><span class="truncate"><b>${UI.esc(p.comm)}</b> <span class="num">#${p.pid}</span></span><span class="num">${p.cpuPct.toFixed(0)}% · ${p.rssMb}M · ${UI.usdHr(p.usdHr)}</span></div>`
       ).join('');
-      UI.setHtml(pidsEl, html);
+      UI.setHtml(pidsEl, `<div class="cat-grid">${cats}</div><div class="pid-list">${pids}</div>`);
     }
   }
 
@@ -201,7 +208,7 @@
         let card = cardMap.get(g.slice);
         if (!card) { card = makeCard(g.slice); cardMap.set(g.slice, card); }
         const base = g.slice.split('/').pop();
-        patchCard(card, g, ovs[g.slice], prot.has(base));
+        patchCard(card, g, ovs[g.slice], prot.has(base), sum.totals.usdHr);
         el.list.appendChild(card);
       }
       for (const [k, card] of cardMap.entries()) {

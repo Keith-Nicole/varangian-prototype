@@ -25,8 +25,8 @@
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark">${UI.icon('shield', 'ic-lg')}</span>
-        <div>
-          <div class="brand-name">Project Varangian <span class="muted" style="font-weight:500">· FinOps Studio</span></div>
+        <div style="min-width:0">
+          <div class="brand-name">Varangian <span class="brand-dim">FinOps Studio</span></div>
           <div class="brand-sub" id="db-host">Connecting to host telemetry…</div>
         </div>
       </div>
@@ -37,25 +37,30 @@
         </span>
         <button id="db-pause" title="Pause live stream" aria-label="Pause live stream">${UI.icon('pause', 'ic-sm')} <span id="db-pause-lbl">Pause</span></button>
         <div class="demo-wrap" id="db-demo-wrap" hidden>
-          <button id="db-demo-btn" aria-expanded="false">${UI.icon('sliders', 'ic-sm')} Mock Demo</button>
+          <button id="db-demo-btn" aria-expanded="false">${UI.icon('sliders', 'ic-sm')} Mock demo</button>
           <div class="popover" id="db-demo-pop" hidden>
-            <div class="popover-head">Mock Scenario Controls</div>
+            <div class="popover-head">Mock scenario</div>
             <button id="db-demo-spike">${UI.icon('flame', 'ic-sm')} <span id="db-spike-lbl">Inject Cross-AZ Spike</span></button>
-            <button id="db-demo-reset">${UI.icon('reset', 'ic-sm')} Reset Remediations</button>
+            <button id="db-demo-reset">${UI.icon('reset', 'ic-sm')} Reset remediations</button>
             <button id="db-demo-conn">${UI.icon('disconnect', 'ic-sm')} <span id="db-conn-lbl">Simulate Disconnect</span></button>
           </div>
         </div>
       </div>
     </header>
 
-    <div class="banner" id="db-offline" style="--tone:var(--c-err)" hidden>
-      <div class="banner-left">${UI.icon('alert')}<span class="banner-title">Daemon disconnected.</span><span>Showing last captured snapshot; live telemetry is paused.</span></div>
+    <div class="banner" id="db-offline" style="--tone:var(--crit)" hidden>
+      <div class="banner-left">${UI.icon('alert')}<span class="banner-title">Daemon disconnected.</span><span class="muted">Showing the last captured snapshot.</span></div>
       <button class="primary" id="db-reconnect">Reconnect</button>
     </div>
 
     <nav class="tabs" id="db-tabs" role="tablist" aria-label="FinOps Studio sections">
       ${TABS.map(([k, label]) =>
-        `<button class="tab" role="tab" id="tab-${k}" data-tab="${k}" aria-selected="${k === activeTab}" tabindex="${k === activeTab ? 0 : -1}">${label}${k === 'overview' ? ' <span class="tab-badge" id="badge-anom" hidden>0</span>' : ''}</button>`
+        `<button class="tab" role="tab" id="tab-${k}" data-tab="${k}" aria-selected="${k === activeTab}" tabindex="${k === activeTab ? 0 : -1}">${label}${
+          k === 'overview' ? ' <span class="tab-badge" id="badge-anom" hidden>0</span>'
+          : k === 'processes' ? ' <span class="tab-badge" id="badge-procs" hidden>0</span>'
+          : k === 'remediation' ? ' <span class="tab-badge" id="badge-remed" hidden>0</span>'
+          : ''
+        }</button>`
       ).join('')}
     </nav>
 
@@ -65,42 +70,42 @@
         <div id="ov-anomalies"></div>
 
         <div class="grid-kpis">
-          <div class="card card-accent" style="--tone:var(--c-cost)">
-            <div class="card-title"><span>Attributed Cloud Spend</span><span>Projected ×730h</span></div>
-            <div class="kpi-val num" style="color:var(--c-cost)" id="kpi-hr">$0.0000/hr</div>
+          <div class="card">
+            <div class="card-title"><span>Attributed cloud spend</span><span class="hint">Projected ×730h</span></div>
+            <div class="kpi-val num" id="kpi-hr">$0.0000/hr</div>
             <div class="kpi-sub">
               <span class="num" id="kpi-day">$0.00/day</span>
-              <span>·</span>
-              <span class="num" style="color:var(--fg);font-weight:600" id="kpi-mo">$0.00/mo</span>
+              <span class="dot-sep">·</span>
+              <span class="num" id="kpi-mo">$0.00/mo</span>
             </div>
           </div>
 
-          <div class="card card-accent" style="--tone:var(--c-cpu)">
-            <div class="card-title"><span>Host Rate vs. Idle Capacity</span><span class="num" id="kpi-host-rate">$0.00/hr EC2</span></div>
+          <div class="card">
+            <div class="card-title"><span>Host rate vs. idle capacity</span><span class="hint num" id="kpi-host-rate">$0.00/hr EC2</span></div>
             <div class="kpi-val num" id="kpi-full-bill">$0.0000/hr</div>
             <div class="host-grid">
-              <div class="mini-stat"><div class="k">Used Host</div><div class="v num" style="color:var(--c-cpu)" id="kpi-used-host">$0.00</div></div>
-              <div class="mini-stat"><div class="k">Idle Host</div><div class="v num" style="color:var(--c-idle)" id="kpi-idle-host">$0.00</div></div>
-              <div class="mini-stat"><div class="k">EBS + Net</div><div class="v num" style="color:var(--c-tx)" id="kpi-ext-host">$0.00</div></div>
+              <div class="mini-stat"><div class="k">Used host</div><div class="v num" id="kpi-used-host">$0.00</div></div>
+              <div class="mini-stat"><div class="k">Idle host</div><div class="v num" id="kpi-idle-host">$0.00</div></div>
+              <div class="mini-stat"><div class="k">EBS + net</div><div class="v num" id="kpi-ext-host">$0.00</div></div>
             </div>
           </div>
 
-          <div class="card card-accent" style="--tone:var(--c-tx)">
-            <div class="card-title"><span>Primary Cost Driver</span><span class="num" id="kpi-top-share">0%</span></div>
-            <div class="kpi-val truncate" style="font-size:16px" id="kpi-top-slice">—</div>
+          <div class="card">
+            <div class="card-title"><span>Primary cost driver</span><span class="hint num" id="kpi-top-share">0%</span></div>
+            <div class="kpi-val truncate" style="font-size:20px" id="kpi-top-slice">—</div>
             <div class="kpi-sub">
-              <span class="num" style="color:var(--c-cost)" id="kpi-top-val">$0.0000/hr</span>
-              <span>·</span>
+              <span class="num" id="kpi-top-val">$0.0000/hr</span>
+              <span class="dot-sep">·</span>
               <span id="kpi-top-cat">—</span>
             </div>
           </div>
 
-          <div class="card card-accent" style="--tone:var(--c-carbon)">
-            <div class="card-title"><span>GreenOps Footprint</span><button class="sort-btn" data-jump="carbon" style="font-size:10.5px;color:var(--c-carbon)">Details →</button></div>
-            <div class="kpi-val num" style="color:var(--c-carbon)" id="kpi-co2">0.0 gCO₂/hr</div>
+          <div class="card">
+            <div class="card-title"><span>GreenOps footprint</span><button class="sort-btn" data-jump="carbon">Details</button></div>
+            <div class="kpi-val num" id="kpi-co2">0.0 gCO₂/hr</div>
             <div class="kpi-sub">
-              <span class="num" style="color:var(--c-water)" id="kpi-water">0.00 L/hr water</span>
-              <span>·</span>
+              <span class="num" id="kpi-water">0.00 L/hr water</span>
+              <span class="dot-sep">·</span>
               <span class="num" id="kpi-pids">0 PIDs</span>
             </div>
           </div>
@@ -108,8 +113,8 @@
 
         <div class="card" style="margin-bottom:12px">
           <div class="card-title">
-            <span>Cost Burn Timeline (60-tick rolling window · hover to inspect)</span>
-            <span class="legend">${UI.legendHtml()} <span class="leg-item"><span class="swatch" style="background:var(--c-err);transform:rotate(45deg)"></span><span>Anomaly</span></span></span>
+            <span>Cost burn timeline <span class="hint">60-tick window · hover to inspect</span></span>
+            <span class="legend">${UI.legendHtml()} <span class="leg-item"><span class="swatch-anom"></span><span>Anomaly</span></span></span>
           </div>
           <div class="chart-box">
             <canvas class="chart-canvas" id="db-canvas" aria-label="Stacked hourly cost over time"></canvas>
@@ -119,20 +124,20 @@
 
         <div class="grid-2">
           <div class="card">
-            <div class="card-title"><span>Cost Attribution (Category &amp; AWS Services)</span></div>
+            <div class="card-title"><span>Cost attribution</span><span class="hint">category &amp; AWS services</span></div>
             <div class="donut-wrap">
               <div id="ov-donut"></div>
               <div class="bar-list" id="ov-cats"></div>
             </div>
-            <div class="card-title" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)"><span>AWS Service Breakdown</span></div>
+            <div class="card-title" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border-subtle)"><span>AWS service breakdown</span></div>
             <div class="bar-list" id="ov-svcs"></div>
           </div>
 
           <div class="card">
-            <div class="card-title"><span>Top Cost Services (Cgroup Slices)</span><span class="muted">Sorted by $/hr</span></div>
-            <div class="table-wrap" style="border:0;background:transparent">
+            <div class="card-title"><span>Top cost services</span><span class="hint">cgroup slices · by $/hr</span></div>
+            <div class="table-wrap">
               <table>
-                <thead><tr><th>Slice</th><th>Hourly / Monthly</th><th>Split</th><th>Action</th></tr></thead>
+                <thead><tr><th>Slice</th><th class="num">Hourly / monthly</th><th>Share of burn</th><th class="cell-action">Action</th></tr></thead>
                 <tbody id="ov-slices"></tbody>
               </table>
             </div>
@@ -159,14 +164,14 @@
             <thead>
               <tr>
                 <th>Slice</th>
-                <th><button class="sort-btn" data-sort="pid">PID</button></th>
+                <th class="num"><button class="sort-btn" data-sort="pid">PID</button></th>
                 <th>Process</th>
-                <th><button class="sort-btn" data-sort="usd">Cost / hr</button></th>
-                <th><button class="sort-btn" data-sort="cpu">CPU % / Δ ns</button></th>
-                <th><button class="sort-btn" data-sort="rss">RSS Memory</button></th>
-                <th>Disk R / W (ops)</th>
-                <th>Net TX / RX</th>
-                <th>AWS Services</th>
+                <th class="num"><button class="sort-btn" data-sort="usd">Cost / hr</button></th>
+                <th class="num"><button class="sort-btn" data-sort="cpu">CPU % / Δ ns</button></th>
+                <th class="num"><button class="sort-btn" data-sort="rss">RSS memory</button></th>
+                <th class="num">Disk R / W (ops)</th>
+                <th class="num">Net TX / RX</th>
+                <th>AWS services</th>
               </tr>
             </thead>
             <tbody id="pr-body"></tbody>
@@ -177,32 +182,32 @@
       <!-- TAB 3: CARBON & WATER -->
       <section id="sec-carbon" role="tabpanel" aria-labelledby="tab-carbon" hidden>
         <div class="grid-kpis">
-          <div class="card card-accent" style="--tone:var(--c-carbon)">
-            <div class="card-title"><span>Carbon Rate</span></div>
-            <div class="kpi-val num" style="color:var(--c-carbon)" id="cb-co2">0.0 gCO₂eq/hr</div>
+          <div class="card">
+            <div class="card-title"><span>Carbon rate</span></div>
+            <div class="kpi-val num" id="cb-co2">0.0 gCO₂eq/hr</div>
             <div class="kpi-sub num" id="cb-co2-mo">0.0 kgCO₂eq/mo</div>
           </div>
-          <div class="card card-accent" style="--tone:var(--c-water)">
-            <div class="card-title"><span>Water Rate</span></div>
-            <div class="kpi-val num" style="color:var(--c-water)" id="cb-water">0.00 L/hr</div>
+          <div class="card">
+            <div class="card-title"><span>Water rate</span></div>
+            <div class="kpi-val num" id="cb-water">0.00 L/hr</div>
             <div class="kpi-sub num" id="cb-water-mo">0.0 L/mo</div>
           </div>
-          <div class="card card-accent" style="--tone:var(--c-cost)">
-            <div class="card-title"><span>Grid Carbon Intensity</span></div>
+          <div class="card">
+            <div class="card-title"><span>Grid carbon intensity</span></div>
             <div class="kpi-val num" id="cb-grid">—</div>
             <div class="kpi-sub">src/config.js (mock placeholder)</div>
           </div>
-          <div class="card card-accent" style="--tone:var(--c-mem)">
-            <div class="card-title"><span>PUE · WUE · Power Envelope</span></div>
-            <div class="kpi-val num" style="font-size:16px" id="cb-pue">—</div>
+          <div class="card">
+            <div class="card-title"><span>PUE · WUE · power envelope</span></div>
+            <div class="kpi-val num" style="font-size:20px" id="cb-pue">—</div>
             <div class="kpi-sub num" id="cb-watts">—</div>
           </div>
         </div>
         <div class="card">
-          <div class="card-title"><span>Per-Service Carbon &amp; Water Attribution</span></div>
-          <div class="table-wrap" style="border:0;background:transparent">
+          <div class="card-title"><span>Per-service carbon &amp; water attribution</span></div>
+          <div class="table-wrap">
             <table>
-              <thead><tr><th>Slice</th><th>Carbon / hr</th><th>Water / hr</th><th>Relative Share</th></tr></thead>
+              <thead><tr><th>Slice</th><th class="num">Carbon / hr</th><th class="num">Water / hr</th><th>Relative share</th></tr></thead>
               <tbody id="cb-body"></tbody>
             </table>
           </div>
@@ -215,20 +220,20 @@
         <div class="grid-2">
           <div class="card">
             <div class="card-title">
-              <span>Active Cgroup Slices</span>
-              <button id="rm-reset" hidden>${UI.icon('reset', 'ic-sm')} Reset Mock</button>
+              <span>Active cgroup slices</span>
+              <button id="rm-reset" hidden>${UI.icon('reset', 'ic-sm')} Reset mock</button>
             </div>
-            <div class="table-wrap" style="border:0;background:transparent">
+            <div class="table-wrap">
               <table>
-                <thead><tr><th>Slice</th><th>Burn</th><th>Policy</th><th>Action</th></tr></thead>
+                <thead><tr><th>Slice</th><th class="num">Burn</th><th>Policy</th><th class="cell-action">Action</th></tr></thead>
                 <tbody id="rm-slices"></tbody>
               </table>
             </div>
             <p class="foot-note">Try remediating <code>ssh.service</code> to verify allowlist rejection (<code>-32001 target_protected</code>).</p>
           </div>
           <div class="card">
-            <div class="card-title"><span>JSON-RPC Remediation &amp; Stream Audit Log</span><span class="muted">Last 30 events</span></div>
-            <div class="table-wrap" style="border:0;background:transparent">
+            <div class="card-title"><span>JSON-RPC remediation &amp; stream audit</span><span class="hint">last 30 events</span></div>
+            <div class="table-wrap">
               <table>
                 <thead><tr><th>Time</th><th>Event</th><th>Detail</th></tr></thead>
                 <tbody id="rm-log"></tbody>
@@ -240,7 +245,7 @@
     </main>
 
     <footer class="overhead-bar">
-      <span>Project Varangian · Zero-build visibility-gated frontend</span>
+      <span>Varangian · zero-build visibility-gated frontend</span>
       <span class="num" id="db-overhead">Patch 0.00 ms · 0 B IPC</span>
     </footer>
   `;
@@ -249,7 +254,7 @@
   const el = {
     host: $('db-host'), dot: $('db-dot'), statusTxt: $('db-status-txt'),
     pause: $('db-pause'), pauseLbl: $('db-pause-lbl'),
-    offline: $('db-offline'), badgeAnom: $('badge-anom'),
+    offline: $('db-offline'), badgeAnom: $('badge-anom'), badgeProcs: $('badge-procs'), badgeRemed: $('badge-remed'),
     demoWrap: $('db-demo-wrap'), demoBtn: $('db-demo-btn'), demoPop: $('db-demo-pop'),
     demoSpike: $('db-demo-spike'), spikeLbl: $('db-spike-lbl'), connLbl: $('db-conn-lbl'),
     canvas: $('db-canvas'), tip: $('db-tip'), overhead: $('db-overhead'),
@@ -278,10 +283,10 @@
     const tr = document.createElement('tr');
     tr.dataset.slice = slice;
     tr.innerHTML = `
-      <td><div style="font-weight:600" title="${UI.esc(slice)}">${UI.esc(UI.shortSlice(slice))}</div><div data-role="tag" style="margin-top:2px"></div></td>
-      <td class="num"><div style="color:var(--c-cost);font-weight:700" data-role="hr"></div><div class="muted" style="font-size:11px" data-role="mo"></div></td>
-      <td><div data-role="stack">${UI.stackHtml({ compute: 0, memory: 0, storage: 0, network: 0 }, 0)}</div></td>
-      <td><button class="rem rem-xs" data-remediate="${UI.esc(slice)}" aria-label="Remediate ${UI.esc(slice)}">${UI.icon('zap', 'ic-sm')} Remediate</button></td>
+      <td><div class="row-title" title="${UI.esc(slice)}">${UI.esc(UI.shortSlice(slice))}</div><div class="row-tags" data-role="tag"></div></td>
+      <td class="num"><div class="row-value" data-role="hr"></div><div class="muted" data-role="mo"></div></td>
+      <td style="min-width:120px"><div class="svc-bar" data-role="bar"><span data-bar-fill style="width:0%"></span></div></td>
+      <td class="cell-action"><button class="rem rem-xs" data-remediate="${UI.esc(slice)}" aria-label="Remediate ${UI.esc(slice)}">${UI.icon('zap', 'ic-sm')} Remediate</button></td>
     `;
     return tr;
   }
@@ -291,13 +296,13 @@
 
     // Anomaly alerts
     const anomHtml = anoms.map(a => `
-      <div class="banner" style="--tone:var(--c-tx)">
+      <div class="banner" style="--tone:var(--warn)">
         <div class="banner-left">
           ${UI.icon('alert')}
-          <div>
+          <div style="min-width:0">
             <span class="banner-title">${UI.esc(a.title)}</span>
             <span class="pill num" style="margin:0 6px">${UI.esc(a.code)}</span>
-            <span><b>${UI.esc(UI.shortSlice(a.slice))}</b> — ${UI.esc(a.detail)}</span>
+            <span class="muted"><b>${UI.esc(UI.shortSlice(a.slice))}</b> — ${UI.esc(a.detail)}</span>
           </div>
         </div>
         <button class="rem rem-xs" data-remediate="${UI.esc(a.slice)}">${UI.icon('zap', 'ic-sm')} Remediate</button>
@@ -349,7 +354,7 @@
     // AWS Services breakdown
     const maxSvc = Math.max(1e-9, ...(sum.services || []).map(x => x.usdHr));
     UI.setHtml(el.ovSvcs, (sum.services || []).map(sv => {
-      const col = UI.SVC_COL[sv.name] || '--c-cpu';
+      const col = UI.SVC_COL[sv.name] || '--cat-1';
       const w = sv.usdHr > 0 ? (sv.usdHr / maxSvc) * 100 : 0;
       return `<div class="bar-row">
         <div class="bar-meta"><span>${UI.svcTagHtml(sv.name)}</span><span class="num">${sv.usdHr > 0 ? `${UI.usdHr(sv.usdHr)}/hr · ${UI.usdMo(sv.usdMo)}/mo` : '$0.0000 (internal)'}</span></div>
@@ -366,12 +371,15 @@
       if (!tr) { tr = makeSliceRow(g.slice); sliceRowMap.set(g.slice, tr); }
       UI.setText(tr.querySelector('[data-role="hr"]'), UI.usdHr(g.usdHr) + '/hr');
       UI.setText(tr.querySelector('[data-role="mo"]'), UI.usdMo(g.usdMo) + '/mo');
-      UI.patchStack(tr.querySelector('[data-role="stack"]'), g.cat, g.usdHr);
+      UI.setWidth(tr.querySelector('[data-bar-fill]'), t.usdHr > 0 ? (g.usdHr / t.usdHr) * 100 : 0);
+      const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(g.cat[k])}/hr`).join(' · ');
+      const barWrap = tr.querySelector('[data-role="bar"]');
+      if (barWrap) barWrap.setAttribute('title', split);
       const tagCell = tr.querySelector('[data-role="tag"]');
       const tags = [];
-      if (g.anomalies.length) tags.push(`<span class="pill pill-tone" style="--tone:var(--c-tx)">${UI.esc(g.anomalies[0].title)}</span>`);
+      if (g.anomalies.length) tags.push(`<span class="chip chip-warn"><span class="warn-dot"></span>${UI.esc(g.anomalies[0].title)}</span>`);
       const ovTxt = UI.overrideLabel(ovs[g.slice]);
-      if (ovTxt) tags.push(`<span class="pill pill-tone" style="--tone:var(--c-cpu)">${UI.esc(ovTxt)}</span>`);
+      if (ovTxt) tags.push(`<span class="chip">${UI.esc(ovTxt)}</span>`);
       UI.setHtml(tagCell, tags.join(' '));
       el.ovSlices.appendChild(tr);
     }
@@ -413,13 +421,13 @@
 
     el.prBody.innerHTML = rows.map(x => `<tr>
       <td><b>${UI.esc(UI.shortSlice(x.p.slice))}</b></td>
-      <td class="num" style="color:var(--c-cpu)">${x.p.pid}</td>
+      <td class="num">${x.p.pid}</td>
       <td><b>${UI.esc(x.p.comm)}</b></td>
-      <td class="num" style="color:var(--c-cost);font-weight:700">${UI.usdHr(x.usd)}</td>
-      <td class="num" style="color:var(--c-cpu)">${x.cpuPct.toFixed(1)}% <span class="muted">(${x.p.cpu_ns.toLocaleString()})</span></td>
-      <td class="num" style="color:var(--c-mem)">${UI.fb(x.p.rss_bytes)}</td>
-      <td class="num" style="color:var(--c-disk)">${UI.fb(x.d.r)} / ${UI.fb(x.d.w)} <span class="muted">(${x.d.ro}/${x.d.wo})</span></td>
-      <td class="num"><span style="color:var(--c-tx)">${UI.fb(x.n.tx)}</span> / <span style="color:var(--c-rx)">${UI.fb(x.n.rx)}</span></td>
+      <td class="num row-value">${UI.usdHr(x.usd)}</td>
+      <td class="num">${x.cpuPct.toFixed(1)}% <span class="muted">(${x.p.cpu_ns.toLocaleString()})</span></td>
+      <td class="num">${UI.fb(x.p.rss_bytes)}</td>
+      <td class="num">${UI.fb(x.d.r)} / ${UI.fb(x.d.w)} <span class="muted">(${x.d.ro}/${x.d.wo})</span></td>
+      <td class="num">${UI.fb(x.n.tx)} / ${UI.fb(x.n.rx)}</td>
       <td>${x.svcs.map(UI.svcTagHtml).join('')}</td>
     </tr>`).join('') || '<tr><td colspan="9" class="muted">No matching processes.</td></tr>';
   }
@@ -438,9 +446,9 @@
     const maxC = Math.max(1e-9, ...slices.map(x => x.gco2));
     el.cbBody.innerHTML = slices.map(g => `<tr>
       <td><b>${UI.esc(UI.shortSlice(g.slice))}</b></td>
-      <td class="num" style="color:var(--c-carbon);font-weight:700">${g.gco2.toFixed(2)} gCO₂eq/hr</td>
-      <td class="num" style="color:var(--c-water)">${g.water.toFixed(3)} L/hr</td>
-      <td style="min-width:140px"><div class="bar-track"><div class="bar-fill" style="width:${(g.gco2 / maxC * 100).toFixed(1)}%;background:var(--c-carbon)"></div></div></td>
+      <td class="num row-value">${g.gco2.toFixed(2)} gCO₂eq/hr</td>
+      <td class="num">${g.water.toFixed(3)} L/hr</td>
+      <td style="min-width:140px"><div class="bar-track"><div class="bar-fill" style="width:${(g.gco2 / maxC * 100).toFixed(1)}%"></div></div></td>
     </tr>`).join('');
   }
 
@@ -455,14 +463,14 @@
       const base = g.slice.split('/').pop();
       const isProt = prot.has(base);
       const ovTxt = UI.overrideLabel(ovs[g.slice]);
-      const policy = isProt ? '<span class="pill pill-tone" style="--tone:var(--c-err)">Protected</span>'
-        : ovTxt ? `<span class="pill pill-tone" style="--tone:var(--c-cpu)">${UI.esc(ovTxt)}</span>`
-        : '<span class="pill muted">Unrestricted</span>';
+      const policy = isProt ? `<span class="chip">${UI.icon('lock', 'ic-sm')} Protected</span>`
+        : ovTxt ? `<span class="chip">${UI.esc(ovTxt)}</span>`
+        : '<span class="chip muted">Unrestricted</span>';
       return `<tr>
         <td><b>${UI.esc(UI.shortSlice(g.slice))}</b></td>
-        <td class="num"><span style="color:var(--c-cost);font-weight:700">${UI.usdHr(g.usdHr)}/hr</span> <span class="muted">(${UI.usdMo(g.usdMo)}/mo)</span></td>
+        <td class="num"><span class="row-value">${UI.usdHr(g.usdHr)}/hr</span> <span class="muted">(${UI.usdMo(g.usdMo)}/mo)</span></td>
         <td>${policy}</td>
-        <td><button class="rem rem-xs" data-remediate="${UI.esc(g.slice)}">${UI.icon('zap', 'ic-sm')} Remediate…</button></td>
+        <td class="cell-action"><button class="rem rem-xs" data-remediate="${UI.esc(g.slice)}">${UI.icon('zap', 'ic-sm')} Remediate…</button></td>
       </tr>`;
     }).join('') || '<tr><td colspan="4" class="muted">No active slices.</td></tr>';
 
@@ -486,7 +494,18 @@
     UI.setText(el.statusTxt, !S.connected ? 'Disconnected' : paused ? 'Paused' : anoms.length ? `${anoms.length} Alert${anoms.length > 1 ? 's' : ''}` : 'Live');
 
     UI.setHidden(el.badgeAnom, !anoms.length);
-    if (anoms.length) UI.setText(el.badgeAnom, String(anoms.length));
+    if (anoms.length) {
+      UI.setText(el.badgeAnom, String(anoms.length));
+      el.badgeAnom.className = 'tab-badge tab-badge-warn';
+    } else {
+      el.badgeAnom.className = 'tab-badge';
+    }
+    const nProc = (S.procs || []).length;
+    UI.setHidden(el.badgeProcs, !nProc);
+    if (nProc) UI.setText(el.badgeProcs, String(nProc));
+    const nSlice = (sum && sum.slices ? sum.slices.length : 0);
+    UI.setHidden(el.badgeRemed, !nSlice);
+    if (nSlice) UI.setText(el.badgeRemed, String(nSlice));
 
     UI.setHidden(el.demoWrap, !S.isMock);
     if (S.isMock) {

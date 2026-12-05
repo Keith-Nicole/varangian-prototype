@@ -2,35 +2,24 @@
 (function (root) {
   const CAT_KEYS = ['compute', 'memory', 'storage', 'network'];
   const CAT_LABEL = { compute: 'Compute', memory: 'Memory', storage: 'Storage', network: 'Network' };
-  const CAT_COL = { compute: '--c-cpu', memory: '--c-mem', storage: '--c-disk', network: '--c-tx' };
+  const CAT_COL = { compute: '--cat-1', memory: '--cat-2', storage: '--cat-3', network: '--cat-4' };
   const SVC_COL = {
-    AmazonEC2: '--c-cpu', AmazonEBS: '--c-disk', AmazonEFS: '--c-disk',
-    AmazonRDS: '--c-mem', AmazonElastiCache: '--c-mem', AmazonS3: '--c-cost',
-    AmazonDynamoDB: '--c-water', CrossAZTransfer: '--c-tx', PublicInternetEgress: '--c-err'
+    AmazonEC2: '--cat-1', AmazonEBS: '--cat-3', AmazonEFS: '--cat-3',
+    AmazonRDS: '--cat-2', AmazonElastiCache: '--cat-2', AmazonS3: '--cat-4',
+    AmazonDynamoDB: '--cat-4', CrossAZTransfer: '--cat-4', PublicInternetEgress: '--cat-4'
   };
 
-  const ICONS = {
-    shield: '<path d="M12 3l8 3v6c0 4.5-3.3 7.6-8 9-4.7-1.4-8-4.5-8-9V6z"/><path d="M8 12h2l1.5-3 2 6 1.5-3H16"/>',
-    zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
-    alert: '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
-    server: '<rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/>',
-    leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 21c0-3 1.8-5.4 5.1-6C9.5 14.5 12 13 13 12"/>',
-    droplet: '<path d="M12 2.7l5.7 5.7a8 8 0 1 1-11.3 0z"/>',
-    pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
-    play: '<polygon points="6 4 20 12 6 20 6 4"/>',
-    sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
-    chevron: '<polyline points="9 18 15 12 9 6"/>',
-    search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
-    external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
-    plug: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/>',
-    disconnect: '<line x1="2" y1="2" x2="22" y2="22"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-1.2 2.8"/><path d="M6 8v5a4 4 0 0 0 4 4h4"/>',
-    flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.3-4.6 2-6.5.5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3 .5 1.3 1.4 2.5 2.5 3z"/>',
-    reset: '<polyline points="1 4 1 10 7 10"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L1 10"/>',
-    activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>'
+  // Codicon glyph names (font bundled in media/codicon.ttf).
+  const CODI = {
+    shield: 'shield', zap: 'zap', alert: 'warning', server: 'server',
+    leaf: 'globe', droplet: 'beaker', pause: 'debug-pause', play: 'play',
+    sliders: 'settings-gear', chevron: 'chevron-right', search: 'search',
+    external: 'link-external', plug: 'plug', disconnect: 'debug-disconnect',
+    flame: 'flame', reset: 'refresh', activity: 'pulse', lock: 'lock'
   };
 
   const icon = (name, cls = '') =>
-    `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+    `<span class="codicon codicon-${CODI[name] || 'circle-filled'} ic ${cls}" aria-hidden="true"></span>`;
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const usdHr = n => '$' + Number(n || 0).toFixed(4);
@@ -90,7 +79,7 @@
   }
 
   function svcTagHtml(name) {
-    const c = SVC_COL[name] || '--c-cpu';
+    const c = SVC_COL[name] || '--cat-1';
     return `<span class="svc-tag" style="--tone:var(${c})">${esc(name)}</span>`;
   }
 
@@ -122,28 +111,49 @@
     </svg>`;
   }
 
-  // Resolve CSS theme colours once per paint for High-DPI <canvas>.
+  // Resolve CSS theme colours once per theme for High-DPI <canvas>.
+  // Custom properties may hold var()/color-mix() token streams that canvas cannot
+  // parse, so resolve them through a hidden probe's computed colour instead.
+  let palCache = { key: '', pal: null, probe: null };
   function resolvePalette() {
     const fallback = {
-      compute: '#3b82f6', memory: '#a855f7', storage: '#22c55e', network: '#f97316',
-      err: '#ef4444', border: 'rgba(148,163,184,0.22)', muted: '#94a3b8', fg: '#e2e8f0'
+      compute: '#5b9dd9', memory: '#7f9fc4', storage: '#8a97a6', network: '#6b7280',
+      err: '#e5484d', warn: '#d7a54a', border: 'rgba(148,163,184,0.18)', muted: '#8b949e', fg: '#e6edf3'
     };
-    if (typeof getComputedStyle === 'undefined' || !document.documentElement) return fallback;
-    const cs = getComputedStyle(document.documentElement);
-    const get = (v, fbVal) => (cs.getPropertyValue(v) || '').trim() || fbVal;
-    return {
-      compute: get('--c-cpu', fallback.compute),
-      memory: get('--c-mem', fallback.memory),
-      storage: get('--c-disk', fallback.storage),
-      network: get('--c-tx', fallback.network),
-      err: get('--c-err', fallback.err),
-      border: get('--border', fallback.border),
-      muted: get('--fg-muted', fallback.muted),
-      fg: get('--fg', fallback.fg)
+    if (typeof document === 'undefined' || !document.documentElement || typeof getComputedStyle === 'undefined') return fallback;
+    const root = getComputedStyle(document.documentElement);
+    const key = (root.getPropertyValue('--vscode-editor-background') || '') + '|' +
+      (document.body ? document.body.className : '');
+    if (palCache.pal && palCache.key === key) return palCache.pal;
+
+    let probe = palCache.probe;
+    if (!probe || !probe.parentNode) {
+      probe = document.createElement('span');
+      probe.setAttribute('aria-hidden', 'true');
+      probe.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none';
+      (document.body || document.documentElement).appendChild(probe);
+    }
+    const read = (v, fbVal) => {
+      probe.style.color = `var(${v}, ${fbVal})`;
+      const c = getComputedStyle(probe).color;
+      return c && c !== 'rgba(0, 0, 0, 0)' ? c : fbVal;
     };
+    const pal = {
+      compute: read('--cat-1', fallback.compute),
+      memory: read('--cat-2', fallback.memory),
+      storage: read('--cat-3', fallback.storage),
+      network: read('--cat-4', fallback.network),
+      err: read('--crit', fallback.err),
+      warn: read('--warn', fallback.warn),
+      border: read('--border', fallback.border),
+      muted: read('--fg-muted', fallback.muted),
+      fg: read('--fg', fallback.fg)
+    };
+    palCache = { key, pal, probe };
+    return pal;
   }
 
-  // High-DPI streaming stacked bar timeline with anomaly bands, diamond markers & hover crosshair.
+  // High-DPI streaming stacked bar timeline with a subtle anomaly marker & hover crosshair.
   function drawTimeline(canvas, history, opts = {}) {
     if (!canvas || typeof canvas.getContext !== 'function') return;
     const ctx = canvas.getContext('2d');
@@ -188,10 +198,13 @@
       const h = H[i];
       const x = padL + (startSlot + i) * step;
 
-      // Distinct anomaly vertical band behind anomalous ticks
+      // Faint anomaly column behind anomalous ticks.
       if (h.anomaly) {
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.12)';
+        ctx.save();
+        ctx.globalAlpha = 0.07;
+        ctx.fillStyle = pal.warn;
         ctx.fillRect(x - 0.5, padT, step, plotH);
+        ctx.restore();
       }
 
       let y = padT + plotH;
@@ -203,15 +216,13 @@
         ctx.fillRect(x, y, bw, ph);
       }
 
-      // Red diamond marker above anomalous ticks (shape + colour, not colour alone)
+      // Subtle warning dot above anomalous ticks (shape + label in the tooltip, not colour alone).
       if (h.anomaly) {
-        const mx = x + bw / 2, my = Math.max(padT + 4, y - 6);
-        ctx.fillStyle = pal.err;
-        ctx.beginPath();
-        ctx.moveTo(mx, my - 3.5); ctx.lineTo(mx + 3.5, my);
-        ctx.lineTo(mx, my + 3.5); ctx.lineTo(mx - 3.5, my);
-        ctx.closePath();
-        ctx.fill();
+        ctx.save();
+        ctx.globalAlpha = 0.7;
+        ctx.fillStyle = pal.warn;
+        ctx.fillRect(Math.round(x + bw / 2) - 1, padT + 1, 2, 2);
+        ctx.restore();
       }
 
       // Active hover crosshair
@@ -256,10 +267,10 @@
       const tot = h.compute + h.memory + h.storage + h.network;
       if (tooltipEl) {
         tooltipEl.innerHTML =
-          `<div class="tt-row"><b>${clock(h.t)}</b><span class="num" style="color:var(--c-cost)"><b>${usdHr(tot)}/hr</b></span></div>` +
+          `<div class="tt-row"><b>${clock(h.t)}</b><span class="num" style="color:var(--fg)"><b>${usdHr(tot)}/hr</b></span></div>` +
           `<div class="tt-row muted"><span>Projected</span><span class="num">${usdMo(tot * 730)}/mo</span></div>` +
           CAT_KEYS.map(k => `<div class="tt-row"><span style="color:var(${CAT_COL[k]})">${CAT_LABEL[k]}</span><span class="num">${usdHr(h[k])}</span></div>`).join('') +
-          (h.anomaly ? `<div style="color:var(--c-err);font-weight:600;margin-top:3px">Anomaly active</div>` : '');
+          (h.anomaly ? `<div style="color:var(--warn);font-weight:500;margin-top:3px">${icon('alert', 'ic-sm')} Anomaly active</div>` : '');
         setHidden(tooltipEl, false);
       }
     });

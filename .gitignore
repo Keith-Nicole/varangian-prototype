@@ -1,0 +1,6 @@
+# Nested duplicate checkout (use the repository root only)
+varangian-ext/
+varangian-ext/varangian-ext/
+
+# npm
+node_modules/

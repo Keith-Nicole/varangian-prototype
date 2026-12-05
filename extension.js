@@ -21,10 +21,10 @@ let lastDashboardTab = 'overview';
 const lineDeco = {};
 
 const STATE_STYLE = {
-  live:   { c: 'charts.green',  rgb: '63,185,80' },
-  anom:   { c: 'charts.orange', rgb: '249,115,22' },
-  none:   { c: 'charts.yellow', rgb: '227,179,65' },
-  paused: { c: 'charts.orange', rgb: '240,136,62' }
+  live:   { fg: 'editorInlayHint.foreground', border: 'textLink.foreground' },
+  anom:   { fg: 'editorWarning.foreground',    border: 'editorWarning.foreground' },
+  none:   { fg: 'editorInlayHint.foreground',  border: 'descriptionForeground' },
+  paused: { fg: 'editorInlayHint.foreground',  border: 'disabledForeground' }
 };
 
 const usd = n => '$' + Number(n || 0).toFixed(4);
@@ -237,12 +237,16 @@ function updateStatus() {
   if (S.connected && S.summary) {
     const t = S.summary.totals;
     const nAnom = S.summary.anomalies.length;
-    const alertPart = nAnom ? ` · $(warning) ${nAnom}` : '';
-    status.text = `$(pulse) Varangian: ${usd(t.usdHr)}/hr (${usdMo(t.usdMo)}/mo)${alertPart}`;
+    status.text = `$(pulse) ${usd(t.usdHr)}/hr`;
     status.backgroundColor = nAnom ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
-    status.tooltip = `Attributed burn: ${usd(t.usdHr)}/hr (${usdMo(t.usdMo)}/mo)\nCarbon: ${t.gco2Hr.toFixed(1)} gCO₂eq/hr · Water: ${t.waterHr.toFixed(2)} L/hr\nClick to open FinOps Studio`;
+    status.tooltip = [
+      `Attributed burn: ${usd(t.usdHr)}/hr · ${usdMo(t.usdMo)}/mo`,
+      nAnom ? `${nAnom} active cost alert${nAnom > 1 ? 's' : ''}` : 'No active cost alerts',
+      `Carbon: ${t.gco2Hr.toFixed(1)} gCO₂eq/hr · Water: ${t.waterHr.toFixed(2)} L/hr`,
+      'Click to open FinOps Studio'
+    ].join('\n');
   } else if (S.connected) {
-    status.text = '$(sync~spin) Varangian: waiting for telemetry';
+    status.text = '$(sync~spin) Waiting for telemetry';
     status.backgroundColor = undefined;
     status.tooltip = 'Connecting to host telemetry stream';
   } else {
@@ -274,20 +278,20 @@ function paintEditors(editors) {
       const g = matchSlice(slices, token);
       const hasAnom = !!(g && g.anomalies.length);
       const state = !S.connected ? 'paused' : !g ? 'none' : hasAnom ? 'anom' : 'live';
-      const text = state === 'paused' ? '\u00a0⚠ telemetry paused (daemon offline)\u00a0'
-        : state === 'none' ? '\u00a0◆ no telemetry for this slice\u00a0'
+      const text = state === 'paused' ? '\u00a0paused · daemon offline\u00a0'
+        : state === 'none' ? '\u00a0no telemetry for this slice\u00a0'
         : hasAnom
-          ? `\u00a0▲ ${usd(g.usdHr)}/hr (${usdMo(g.usdMo)}/mo) · ${g.anomalies[0].title}\u00a0`
-          : `\u00a0◆ ${usd(g.usdHr)}/hr (${usdMo(g.usdMo)}/mo) · ${g.gco2.toFixed(1)} gCO₂eq/hr\u00a0`;
+          ? `\u00a0${usd(g.usdHr)}/hr · ${usdMo(g.usdMo)}/mo · ${g.gco2.toFixed(1)} gCO₂e/hr · ⚠ ${g.anomalies[0].title}\u00a0`
+          : `\u00a0${usd(g.usdHr)}/hr · ${usdMo(g.usdMo)}/mo · ${g.gco2.toFixed(1)} gCO₂e/hr\u00a0`;
       const st = STATE_STYLE[state];
       ranges[state].push(line.range);
       pills.push({
         range: line.range,
         renderOptions: {
           after: {
-            contentText: text, color: new vscode.ThemeColor(st.c),
-            backgroundColor: `rgba(${st.rgb},0.14)`, border: `1px solid rgba(${st.rgb},0.55)`,
-            margin: '0 0 0 1.5em', fontWeight: '600', fontStyle: 'normal'
+            contentText: text, color: new vscode.ThemeColor(st.fg),
+            backgroundColor: new vscode.ThemeColor('editorInlayHint.background'),
+            margin: '0 0 0 1em', fontWeight: 'normal', fontStyle: 'normal'
           }
         }
       });
@@ -331,7 +335,7 @@ class VarangianCodeLens {
       }
       if (!g) continue;
       lenses.push(new vscode.CodeLens(line.range, {
-        title: `$(graph) ${usd(g.usdHr)}/hr (${usdMo(g.usdMo)}/mo) · ${g.gco2.toFixed(1)} gCO₂eq/hr`,
+        title: `$(graph) ${usd(g.usdHr)}/hr (${usdMo(g.usdMo)}/mo) · ${g.gco2.toFixed(1)} gCO₂eq/hr · ${g.water.toFixed(2)} L/hr`,
         command: 'varangian.openConsole'
       }));
       lenses.push(new vscode.CodeLens(line.range, {
@@ -405,8 +409,10 @@ function activate(context) {
   for (const k of Object.keys(STATE_STYLE)) {
     const st = STATE_STYLE[k];
     lineDeco[k] = vscode.window.createTextEditorDecorationType({
-      isWholeLine: true, backgroundColor: `rgba(${st.rgb},0.08)`,
-      borderWidth: '0 0 0 3px', borderStyle: 'solid', borderColor: new vscode.ThemeColor(st.c)
+      isWholeLine: true,
+      backgroundColor: new vscode.ThemeColor('editor.lineHighlightBackground'),
+      borderWidth: '0 0 0 2px', borderStyle: 'solid',
+      borderColor: new vscode.ThemeColor(st.border)
     });
   }
 
