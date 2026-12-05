@@ -82,7 +82,7 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 body.view-dashboard { padding: var(--space-4) var(--space-6) var(--space-6); scroll-padding-top: 64px; }
-body.view-sidebar { padding: var(--space-2); overflow-x: hidden; container-type: inline-size; }
+body.view-sidebar { padding: var(--space-2); overflow-x: hidden; container-type: inline-size; container-name: sidebar; }
 body.view-panel { padding: var(--space-2) var(--space-3); }
 
 .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -425,7 +425,7 @@ button.active-toggle { color: var(--warn); border-color: var(--border); }
 .sb-hero .card-title { flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; min-width: 0; }
 .sb-hero .card-title > span { min-width: 0; }
 .sb-hero .card-title .hint { white-space: nowrap; }
-@container (max-width: 224px) {
+@container sidebar (max-width: 224px) {
   /* ≈240px sidebar width once the body's 8px side padding is accounted for. */
   .sb-hero .card-title .hint { display: none; }
 }
@@ -451,6 +451,8 @@ button.active-toggle { color: var(--warn); border-color: var(--border); }
   min-width: 0;
   box-sizing: border-box;
   overflow: hidden;
+  container-type: inline-size;
+  container-name: slice;
   transition: background var(--ease), border-color var(--ease);
 }
 .slice-card:hover, .slice-card.open { background: var(--bg-elev); border-color: var(--border-subtle); }
@@ -480,20 +482,38 @@ button.active-toggle { color: var(--warn); border-color: var(--border); }
 }
 .slice-rate { grid-area: rate; font-size: var(--fs-12); font-weight: 500; color: var(--fg); white-space: nowrap; }
 .chev { grid-area: chev; display: inline-flex; color: var(--fg-muted); transition: transform var(--ease); }
-@container (max-width: 280px) {
+@container sidebar (max-width: 280px) {
   .slice-toggle {
     grid-template-columns: minmax(0, 1fr) 12px;
     grid-template-areas: "name chev" "rate rate";
     row-gap: 2px;
   }
   .slice-rate { justify-self: start; }
-  .slice-chips { flex: 1 1 100%; }
 }
 .slice-card.open .chev { transform: rotate(90deg); }
-.slice-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; min-width: 0; }
-.slice-mo { font-size: var(--fs-11); color: var(--fg-muted); white-space: nowrap; }
-.slice-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; flex: 1; }
-.slice-chips .chip { max-width: 100%; font-size: 10px; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; text-align: left; }
+.slice-meta { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 3px; min-width: 0; }
+.slice-mo { flex: 0 0 auto; font-size: var(--fs-11); color: var(--fg-muted); white-space: nowrap; }
+.slice-chips { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; flex: 0 1 auto; margin-left: auto; }
+.slice-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 10px;
+}
+.slice-chip .chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slice-chip .warn-dot,
+.slice-chip .chip-dot { width: 8px; height: 8px; }
+.slice-chip .chip-dot { border-radius: 50%; background: var(--fg-muted); flex: 0 0 auto; }
+.slice-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@container slice (max-width: 260px) {
+  .slice-chip { padding: 0; background: none; border: 0; }
+  .slice-chip .chip-label { display: none; }
+}
 .slice-action { width: 24px; height: 22px; min-width: 24px; padding: 0; margin-left: auto; opacity: 0; border-color: transparent; background: transparent; color: var(--fg-muted); }
 .slice-card:hover .slice-action, .slice-card:focus-within .slice-action, .slice-action:focus-visible { opacity: 1; }
 .slice-action:hover { color: var(--accent); }

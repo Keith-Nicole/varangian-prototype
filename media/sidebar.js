@@ -136,10 +136,10 @@
 
     const badges = card.querySelector('[data-role="badges"]');
     const tags = [];
-    if (hasAnom) tags.push(`<span class="chip chip-warn" title="${UI.esc(g.anomalies[0].title)}"><span class="warn-dot"></span>${UI.esc(g.anomalies[0].title)}</span>`);
+    if (hasAnom) tags.push(`<span class="chip chip-warn slice-chip" tabindex="0" role="note" title="${UI.esc(g.anomalies[0].title)}" aria-label="${UI.esc(g.anomalies[0].title)}"><span class="warn-dot"></span><span class="chip-label">${UI.esc(g.anomalies[0].title)}</span></span>`);
     const ovTxt = UI.overrideLabel(ov);
-    if (ovTxt) tags.push(`<span class="chip" title="${UI.esc(ovTxt)}">${UI.esc(ovTxt)}</span>`);
-    if (isProt) tags.push(`<span class="chip" title="Protected slice">${UI.icon('lock', 'ic-sm')} Protected</span>`);
+    if (ovTxt) tags.push(`<span class="chip slice-chip" tabindex="0" role="note" title="${UI.esc(ovTxt)}" aria-label="${UI.esc(ovTxt)}"><span class="chip-dot"></span><span class="chip-label">${UI.esc(ovTxt)}</span></span>`);
+    if (isProt) tags.push(`<span class="chip slice-chip" tabindex="0" role="note" title="Protected slice" aria-label="Protected slice">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
     const badgeHtml = tags.join('');
     UI.setHidden(badges, !badgeHtml);
     if (badgeHtml) UI.setHtml(badges, badgeHtml);
