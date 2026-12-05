@@ -42,7 +42,7 @@
     </div>
 
     <div class="card sb-hero">
-      <div class="card-title" style="margin-bottom:6px">
+      <div class="card-title" style="margin-bottom:6px" title="hourly · projected">
         <span>Attributed burn</span>
         <span class="hint">hourly · projected</span>
       </div>
@@ -53,9 +53,7 @@
       <div class="slice-bar" id="sb-hero-stack">${UI.stackHtml({ compute: 0, memory: 0, storage: 0, network: 0 }, 0, true)}</div>
       <div class="sb-meta">
         <span class="num" id="sb-co2">0.0 gCO₂/hr</span>
-        <span class="dot-sep">·</span>
         <span class="num" id="sb-water">0.00 L/hr</span>
-        <span class="dot-sep">·</span>
         <span class="num" id="sb-idle">Idle $0.00/hr</span>
       </div>
     </div>
@@ -103,7 +101,7 @@
     div.innerHTML = `
       <div class="slice-top">
         <button class="slice-toggle" data-toggle="${UI.esc(sliceName)}" aria-expanded="false" title="${UI.esc(sliceName)}">
-          <span class="slice-name truncate" data-role="name">${UI.esc(UI.shortSlice(sliceName))}</span>
+          <span class="slice-name truncate" data-role="name" title="${UI.esc(sliceName)}">${UI.esc(UI.shortSlice(sliceName))}</span>
           <span class="slice-rate num" data-role="hr"></span>
           <span class="chev">${UI.icon('chevron', 'ic-sm')}</span>
         </button>
@@ -138,10 +136,10 @@
 
     const badges = card.querySelector('[data-role="badges"]');
     const tags = [];
-    if (hasAnom) tags.push(`<span class="chip chip-warn"><span class="warn-dot"></span>${UI.esc(g.anomalies[0].title)}</span>`);
+    if (hasAnom) tags.push(`<span class="chip chip-warn" title="${UI.esc(g.anomalies[0].title)}"><span class="warn-dot"></span>${UI.esc(g.anomalies[0].title)}</span>`);
     const ovTxt = UI.overrideLabel(ov);
-    if (ovTxt) tags.push(`<span class="chip">${UI.esc(ovTxt)}</span>`);
-    if (isProt) tags.push(`<span class="chip">${UI.icon('lock', 'ic-sm')} Protected</span>`);
+    if (ovTxt) tags.push(`<span class="chip" title="${UI.esc(ovTxt)}">${UI.esc(ovTxt)}</span>`);
+    if (isProt) tags.push(`<span class="chip" title="Protected slice">${UI.icon('lock', 'ic-sm')} Protected</span>`);
     const badgeHtml = tags.join('');
     UI.setHidden(badges, !badgeHtml);
     if (badgeHtml) UI.setHtml(badges, badgeHtml);
