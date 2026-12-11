@@ -1,4 +1,4 @@
-// Activity Bar Sidebar Webview — FinOps Control Center (surgical DOM updates).
+// Activity Bar Sidebar Webview — FinOps Control Center (contract v1.0, surgical DOM updates).
 (function () {
   const vscode = acquireVsCodeApi();
   const UI = window.VarangianUI;
@@ -20,6 +20,7 @@
       </div>
       <div class="toolbar">
         <span class="pill" id="sb-status" role="status" aria-atomic="true"><span class="dot dot-live" id="sb-dot"></span><span id="sb-status-txt">Waiting</span></span>
+        <button class="pill warn-count" id="sb-warn" hidden title="Engine warnings" aria-label="Engine warnings">${UI.icon('alert', 'ic-sm')}<span id="sb-warn-n" class="num">0</span></button>
         <button class="icon-btn" id="sb-open" title="Open FinOps Studio" aria-label="Open FinOps Studio">${UI.icon('external')}</button>
         <button class="icon-btn" id="sb-conn" title="Disconnect" aria-label="Toggle connection">${UI.icon('disconnect')}</button>
         <div class="demo-wrap" id="sb-demo-wrap" hidden>
@@ -36,14 +37,14 @@
     <div class="banner" id="sb-offline" style="--tone:var(--crit)" hidden>
       <div class="banner-left">
         ${UI.icon('alert')}
-        <span class="banner-title">Daemon offline</span>
+        <span class="banner-title" id="sb-offline-title">Daemon offline</span>
       </div>
       <button class="primary" id="sb-reconnect">Connect</button>
     </div>
 
     <div class="card sb-hero">
-      <div class="card-title" style="margin-bottom:6px" title="hourly · projected">
-        <span>Attributed burn</span>
+      <div class="card-title" style="margin-bottom:6px" title="Workload burn, direct attribution">
+        <span>Workload burn</span>
         <span class="hint">hourly · projected</span>
       </div>
       <div class="sb-hero-row">
@@ -56,13 +57,17 @@
         <span class="num" id="sb-water">0.00 L/hr</span>
         <span class="num" id="sb-idle">Idle $0.00/hr</span>
       </div>
+      <div class="sb-meta">
+        <span class="num muted" id="sb-sys">System overhead $0.0000/hr</span>
+        <span class="num muted" id="sb-health" hidden></span>
+      </div>
     </div>
 
     <button class="banner" id="sb-anom" style="--tone:var(--warn);width:100%;text-align:left" hidden>
       <div class="banner-left">
         ${UI.icon('alert')}
         <div style="min-width:0">
-          <div class="banner-title truncate" id="sb-anom-title">Cost alert</div>
+          <div class="banner-title truncate" id="sb-anom-title">Warning</div>
           <div class="muted truncate" style="font-size:11px" id="sb-anom-sub"></div>
         </div>
       </div>
@@ -83,10 +88,10 @@
 
   const $ = id => document.getElementById(id);
   const el = {
-    host: $('sb-host'), conn: $('sb-conn'), offline: $('sb-offline'),
-    dot: $('sb-dot'), statusTxt: $('sb-status-txt'),
+    host: $('sb-host'), conn: $('sb-conn'), offline: $('sb-offline'), offlineTitle: $('sb-offline-title'),
+    dot: $('sb-dot'), statusTxt: $('sb-status-txt'), warn: $('sb-warn'), warnN: $('sb-warn-n'),
     hr: $('sb-hr'), mo: $('sb-mo'), heroStack: $('sb-hero-stack'),
-    co2: $('sb-co2'), water: $('sb-water'), idle: $('sb-idle'),
+    co2: $('sb-co2'), water: $('sb-water'), idle: $('sb-idle'), sys: $('sb-sys'), health: $('sb-health'),
     anom: $('sb-anom'), anomTitle: $('sb-anom-title'), anomSub: $('sb-anom-sub'),
     count: $('sb-count'), list: $('sb-list'), empty: $('sb-empty'),
     demoWrap: $('sb-demo-wrap'), demoBtn: $('sb-demo-btn'), demoPop: $('sb-demo-pop'),
@@ -94,20 +99,31 @@
     overhead: $('sb-overhead'), mode: $('sb-mode')
   };
 
-  function makeCard(sliceName) {
+  function catOf(categories) {
+    const c = categories || {};
+    return {
+      compute: c.compute_usd_hr || 0,
+      memory: c.memory_usd_hr || 0,
+      storage: c.storage_usd_hr || 0,
+      network: c.network_usd_hr || 0
+    };
+  }
+
+  function cardKey(g) { return g.cgroup_path || g.cgroup_id || g.slice_name; }
+
+  function makeCard(g) {
+    const key = cardKey(g);
     const div = document.createElement('div');
     div.className = 'slice-card';
-    div.dataset.slice = sliceName;
+    div.dataset.cgroupPath = key;
     div.innerHTML = `
       <div class="slice-top">
-        <button class="slice-toggle" data-toggle="${UI.esc(sliceName)}" aria-expanded="false" title="${UI.esc(sliceName)}">
-          <span class="slice-name truncate" data-role="name" title="${UI.esc(sliceName)}">${UI.esc(UI.shortSlice(sliceName))}</span>
+        <button class="slice-toggle" data-toggle="${UI.esc(key)}" aria-expanded="false" title="${UI.esc(key)}">
+          <span class="slice-name truncate" data-role="name" title="${UI.esc(key)}">${UI.esc(g.slice_name || UI.shortSlice(key))}</span>
           <span class="slice-rate num" data-role="hr"></span>
           <span class="chev">${UI.icon('chevron', 'ic-sm')}</span>
         </button>
-        <button class="slice-action" data-remediate="${UI.esc(sliceName)}" aria-label="Remediate ${UI.esc(sliceName)}" title="Remediate ${UI.esc(sliceName)}">
-          ${UI.icon('zap', 'ic-sm')}
-        </button>
+        <span data-role="action" class="slice-action-wrap"></span>
       </div>
       <div class="slice-meta">
         <span class="slice-mo num" data-role="mo"></span>
@@ -119,94 +135,129 @@
     return div;
   }
 
-  function patchCard(card, g, ov, isProt, total) {
-    const isOpen = expanded.has(g.slice);
-    const hasAnom = g.anomalies && g.anomalies.length > 0;
-    const cls = 'slice-card' + (hasAnom ? ' has-anom' : '') + (isOpen ? ' open' : '');
+  function patchCard(card, g, snapshot, total) {
+    const key = cardKey(g);
+    const isOpen = expanded.has(key);
+    const system = g.scope === 'system';
+    const sliceWarnings = (snapshot.warnings || []).filter(w => w.slice && (w.slice === g.cgroup_path || w.slice.endsWith('/' + g.slice_name)));
+    const cls = 'slice-card' + (system ? ' scope-system' : '') + (sliceWarnings.length ? ' has-anom' : '') + (isOpen ? ' open' : '');
     if (card.className !== cls) card.className = cls;
 
     const toggle = card.querySelector('[data-toggle]');
     if (toggle) toggle.setAttribute('aria-expanded', String(isOpen));
-    UI.setText(card.querySelector('[data-role="hr"]'), UI.usdHr(g.usdHr) + '/hr');
-    UI.setText(card.querySelector('[data-role="mo"]'), UI.usdMo(g.usdMo) + '/mo');
-    UI.setWidth(card.querySelector('[data-bar-fill]'), total > 0 ? (g.usdHr / total) * 100 : 0);
-    const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(g.cat[k])}/hr`).join(' · ');
+    UI.setText(card.querySelector('[data-role="hr"]'), UI.usdHr(g.direct_usd_hr) + '/hr');
+    UI.setText(card.querySelector('[data-role="mo"]'), UI.usdMo(g.projected_monthly_usd) + '/mo');
+    UI.setWidth(card.querySelector('[data-bar-fill]'), total > 0 ? (g.direct_usd_hr / total) * 100 : 0);
+    const cat = catOf(g.categories);
+    const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(cat[k])}/hr`).join(' · ');
     const barWrap = card.querySelector('[data-role="bar"]');
-    if (barWrap) barWrap.setAttribute('title', `${UI.shortSlice(g.slice)} — ${split}`);
+    if (barWrap) barWrap.setAttribute('title', `${g.slice_name} — ${split}`);
 
     const badges = card.querySelector('[data-role="badges"]');
-    const tags = [];
-    if (hasAnom) tags.push(`<span class="chip chip-warn slice-chip" tabindex="0" role="note" title="${UI.esc(g.anomalies[0].title)}" aria-label="${UI.esc(g.anomalies[0].title)}"><span class="warn-dot"></span><span class="chip-label">${UI.esc(g.anomalies[0].title)}</span></span>`);
-    const ovTxt = UI.overrideLabel(ov);
-    if (ovTxt) tags.push(`<span class="chip slice-chip" tabindex="0" role="note" title="${UI.esc(ovTxt)}" aria-label="${UI.esc(ovTxt)}"><span class="chip-dot"></span><span class="chip-label">${UI.esc(ovTxt)}</span></span>`);
-    if (isProt) tags.push(`<span class="chip slice-chip" tabindex="0" role="note" title="Protected slice" aria-label="Protected slice">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
+    const tags = [UI.scopeChip(g.scope)];
+    if (sliceWarnings.length) tags.push(`<span class="chip chip-warn slice-chip" tabindex="0" role="note" title="${UI.esc(sliceWarnings[0].message)}" aria-label="${UI.esc(sliceWarnings[0].message)}"><span class="warn-dot"></span><span class="chip-label">${UI.esc(sliceWarnings[0].code)}</span></span>`);
+    if (g.active_policy && g.active_policy.label) tags.push(`<span class="chip slice-chip" tabindex="0" role="note" title="${UI.esc(g.active_policy.label)}" aria-label="${UI.esc(g.active_policy.label)}"><span class="chip-dot"></span><span class="chip-label">${UI.esc(g.active_policy.label)}</span></span>`);
+    if (!g.remediable) tags.push(`<span class="chip slice-chip protected-chip" tabindex="0" role="note" title="Denylisted system slice (target_protected)" aria-label="Denylisted system slice (target_protected)">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
     const badgeHtml = tags.join('');
     UI.setHidden(badges, !badgeHtml);
     if (badgeHtml) UI.setHtml(badges, badgeHtml);
+
+    const action = card.querySelector('[data-role="action"]');
+    if (action) {
+      if (g.remediable) {
+        UI.setHtml(action, `<button class="slice-action" data-remediate="${UI.esc(g.cgroup_path)}" aria-label="Remediate ${UI.esc(g.slice_name)}" title="Remediate ${UI.esc(g.slice_name)}">${UI.icon('zap', 'ic-sm')}</button>`);
+      } else {
+        UI.setHtml(action, `<span class="chip protected-chip" title="Denylisted system slice (target_protected)">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
+      }
+    }
 
     const pidsEl = card.querySelector('[data-role="pids"]');
     UI.setHidden(pidsEl, !isOpen);
     if (isOpen) {
       const cats = UI.CAT_KEYS.map(k =>
-        `<div class="cat-row"><span>${UI.CAT_LABEL[k]}</span><span class="num">${UI.usdHr(g.cat[k])}</span></div>`
+        `<div class="cat-row"><span>${UI.CAT_LABEL[k]}</span><span class="num">${UI.usdHr(cat[k])}</span></div>`
       ).join('');
-      const pids = (g.pids || []).map(p =>
-        `<div class="pid-row"><span class="truncate"><b>${UI.esc(p.comm)}</b> <span class="num">#${p.pid}</span></span><span class="num">${p.cpuPct.toFixed(0)}% · ${p.rssMb}M · ${UI.usdHr(p.usdHr)}</span></div>`
-      ).join('');
-      UI.setHtml(pidsEl, `<div class="cat-grid">${cats}</div><div class="pid-list">${pids}</div>`);
+      const procs = (snapshot.processes || []).filter(p => p.cgroup_path === g.cgroup_path || p.cgroup_id === g.cgroup_id);
+      const pids = procs.map(p => {
+        const rate = p.direct_usd_hr;
+        return `<div class="pid-row" data-process-key="${UI.esc(p.process_key)}"><span class="truncate"><b>${UI.esc(p.comm)}</b>${p.exited ? ' <span class="chip exited-badge">Exited</span>' : ''} <span class="num" title="${UI.esc(p.process_key)}">#${UI.esc(p.tgid)}</span></span><span class="num">${p.cpu_pct.toFixed(0)}% · ${UI.fb(p.rss_bytes)} · ${UI.usdHr(rate)}</span></div>`;
+      }).join('');
+      UI.setHtml(pidsEl, `<div class="cat-grid">${cats}</div><div class="pid-list">${pids || '<div class="muted">No live processes this tick.</div>'}</div>`);
     }
   }
 
   function patch() {
     if (!S) return;
     const t0 = UI.nowMs();
-    const sum = S.summary;
-    const prof = S.profile;
+    const hb = S.host_banner;
+    const snap = S.cost_snapshot;
+    const totals = (snap && snap.totals) || {};
+    const work = totals.workloads_only || {};
+    const env = totals.environmental || {};
+    const recon = totals.host_reconciliation || {};
+    const conn = (snap && snap.connection) || { state: S.connected ? 'connected' : 'disconnected' };
+    const warnings = (snap && snap.warnings) || [];
+    const warnOnly = warnings.filter(w => w.severity !== 'info');
+    const warnCount = warnings.length;
 
-    UI.setText(el.host, prof ? `${prof.type} · ${prof.az}` : (S.connected ? 'Handshaking…' : 'Disconnected'));
-    UI.setHidden(el.offline, S.connected);
+    UI.setText(el.host, hb ? `${hb.instance_type} · ${hb.availability_zone}` : (S.connected ? 'Handshaking…' : 'Disconnected'));
+    UI.setHidden(el.offline, conn.state === 'connected');
+    UI.setText(el.offlineTitle, conn.state === 'reconnecting' ? 'Reconnecting to daemon…' : 'Daemon offline');
     el.conn.innerHTML = UI.icon(S.connected ? 'disconnect' : 'plug');
     el.conn.setAttribute('title', S.connected ? 'Disconnect' : 'Connect');
     el.conn.setAttribute('aria-label', S.connected ? 'Disconnect' : 'Connect');
 
-    const dotCls = 'dot ' + (!S.connected ? 'dot-off' : (sum && sum.anomalies.length ? 'dot-warn' : 'dot-live'));
+    const dotCls = 'dot ' + (conn.state === 'disconnected' ? 'dot-off' : (warnOnly.length || conn.state === 'reconnecting' ? 'dot-warn' : 'dot-live'));
     if (el.dot.className !== dotCls) el.dot.className = dotCls;
-    UI.setText(el.statusTxt, !S.connected ? 'Offline' : sum ? `${sum.slices.length} active` : 'Waiting');
+    UI.setText(el.statusTxt, conn.state === 'reconnecting'
+      ? `Reconnecting${conn.retry_in_ms ? ' ' + Math.ceil(conn.retry_in_ms / 1000) + 's' : ''}`
+      : conn.state === 'disconnected' ? 'Offline' : 'Connected');
 
-    UI.setHidden(el.demoWrap, !S.isMock);
-    if (S.isMock) {
+    UI.setHidden(el.warn, !warnCount);
+    if (warnCount) UI.setText(el.warnN, String(warnCount));
+
+    UI.setHidden(el.demoWrap, !S.is_mock);
+    if (S.is_mock) {
+      const demoSpike = !!(S.view_state && S.view_state.demo_spike);
       UI.setHidden(el.demoPop, !demoOpen);
       el.demoBtn.setAttribute('aria-expanded', String(demoOpen));
-      el.demoSpike.className = S.demoSpike ? 'active-toggle' : '';
-      UI.setText(el.spikeLbl, S.demoSpike ? 'Stop Cross-AZ Spike' : 'Inject Cross-AZ Spike');
+      el.demoSpike.className = demoSpike ? 'active-toggle' : '';
+      UI.setText(el.spikeLbl, demoSpike ? 'Stop Cross-AZ Spike' : 'Inject Cross-AZ Spike');
     }
 
-    if (sum) {
-      UI.setHidden(el.empty, sum.slices.length > 0);
-      UI.setText(el.hr, UI.usdHr(sum.totals.usdHr) + '/hr');
-      UI.setText(el.mo, UI.usdMo(sum.totals.usdMo) + '/mo');
-      UI.patchStack(el.heroStack, sum.totals.cat, sum.totals.usdHr);
-      UI.setText(el.co2, sum.totals.gco2Hr.toFixed(1) + ' gCO₂/hr');
-      UI.setText(el.water, sum.totals.waterHr.toFixed(2) + ' L/hr');
-      UI.setText(el.idle, 'Idle ' + UI.usdHr(sum.host.idleHostHr) + '/hr');
-      UI.setText(el.count, `${sum.slices.length} slices`);
+    const health = [];
+    if (conn.dropped_frames) health.push(`${conn.dropped_frames} dropped`);
+    if (conn.malformed_lines) health.push(`${conn.malformed_lines} malformed`);
+    if (conn.seq_gaps) health.push(`${conn.seq_gaps} seq gaps`);
+    UI.setHidden(el.health, !health.length);
+    UI.setText(el.health, health.join(' · '));
 
-      const anoms = sum.anomalies || [];
-      UI.setHidden(el.anom, !anoms.length);
-      if (anoms.length) {
-        UI.setText(el.anomTitle, `${anoms.length} Cost Alert${anoms.length > 1 ? 's' : ''}: ${anoms[0].title}`);
-        UI.setText(el.anomSub, `${UI.shortSlice(anoms[0].slice)} · ${anoms[0].detail}`);
+    if (snap) {
+      const slices = snap.slices || [];
+      UI.setHidden(el.empty, slices.length > 0);
+      UI.setText(el.hr, UI.usdHr(work.direct_usd_hr) + '/hr');
+      UI.setText(el.mo, UI.usdMo(work.projected_monthly_usd) + '/mo');
+      UI.patchStack(el.heroStack, catOf(work), work.direct_usd_hr || 0);
+      UI.setText(el.co2, Number(env.gco2eq_hr || 0).toFixed(1) + ' gCO₂/hr');
+      UI.setText(el.water, Number(env.water_liters_hr || 0).toFixed(2) + ' L/hr');
+      UI.setText(el.idle, 'Idle ' + UI.usdHr(recon.idle_host_usd_hr) + '/hr');
+      UI.setText(el.sys, 'System overhead ' + UI.usdHr((totals.system_overhead || {}).direct_usd_hr) + '/hr');
+      UI.setText(el.count, `${slices.length} slices`);
+
+      const first = warnOnly[0];
+      UI.setHidden(el.anom, !first);
+      if (first) {
+        UI.setText(el.anomTitle, `${warnings.length} Warning${warnings.length > 1 ? 's' : ''}: ${first.code}`);
+        UI.setText(el.anomSub, first.message || '');
       }
 
       const seen = new Set();
-      const prot = new Set(S.protectedSlices || []);
-      const ovs = S.overrides || {};
-      for (const g of sum.slices) {
-        seen.add(g.slice);
-        let card = cardMap.get(g.slice);
-        if (!card) { card = makeCard(g.slice); cardMap.set(g.slice, card); }
-        const base = g.slice.split('/').pop();
-        patchCard(card, g, ovs[g.slice], prot.has(base), sum.totals.usdHr);
+      for (const g of slices) {
+        const key = cardKey(g);
+        seen.add(key);
+        let card = cardMap.get(key);
+        if (!card) { card = makeCard(g); cardMap.set(key, card); }
+        patchCard(card, g, snap, work.direct_usd_hr || 0);
         el.list.appendChild(card);
       }
       for (const [k, card] of cardMap.entries()) {
@@ -216,13 +267,13 @@
 
     const dt = UI.nowMs() - t0;
     UI.setText(el.overhead, `Patch ${dt.toFixed(2)} ms · ${UI.fmtBytes(S.ipcBytes || 0)}`);
-    UI.setText(el.mode, S.isMock ? 'Mock' : 'SSH');
+    UI.setText(el.mode, S.is_mock ? 'Mock' : 'SSH');
   }
 
   document.addEventListener('click', e => {
     const t = e.target;
     if (!t || !t.closest) return;
-    if (t.closest('#sb-open') || t.closest('#sb-anom')) {
+    if (t.closest('#sb-open') || t.closest('#sb-anom') || t.closest('#sb-warn')) {
       vscode.postMessage({ type: 'openConsole', tab: 'overview' });
     } else if (t.closest('#sb-conn')) {
       vscode.postMessage({ type: S && S.connected ? 'disconnect' : 'connect' });
@@ -233,7 +284,7 @@
       UI.setHidden(el.demoPop, !demoOpen);
       el.demoBtn.setAttribute('aria-expanded', String(demoOpen));
     } else if (t.closest('#sb-demo-spike')) {
-      vscode.postMessage({ type: 'demoSpike', on: !(S && S.demoSpike) });
+      vscode.postMessage({ type: 'demoSpike', on: !(S && S.view_state && S.view_state.demo_spike) });
       demoOpen = false;
       UI.setHidden(el.demoPop, true);
     } else if (t.closest('#sb-demo-reset')) {
@@ -245,13 +296,18 @@
       const tog = t.closest('[data-toggle]');
       if (rem) vscode.postMessage({ type: 'remediate', slice: rem.dataset.remediate });
       else if (tog) {
-        const sl = tog.dataset.toggle;
-        if (expanded.has(sl)) expanded.delete(sl); else expanded.add(sl);
+        const key = tog.dataset.toggle;
+        if (expanded.has(key)) expanded.delete(key); else expanded.add(key);
         patch();
       }
     }
   });
 
-  window.addEventListener('message', e => { S = e.data; patch(); });
+  window.addEventListener('message', e => {
+    const msg = e.data;
+    if (!msg || !UI.checkSchema(msg)) return;
+    S = msg;
+    patch();
+  });
   vscode.postMessage({ type: 'ready' });
 })();

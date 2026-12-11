@@ -1,5 +1,7 @@
 // Shared zero-build UI kit for Project Varangian (Dashboard, Sidebar, Bottom Panel).
 (function (root) {
+  const SCHEMA_VERSION = '1.0';
+  let schemaWarned = false;
   const CAT_KEYS = ['compute', 'memory', 'storage', 'network'];
   const CAT_LABEL = { compute: 'Compute', memory: 'Memory', storage: 'Storage', network: 'Network' };
   const CAT_COL = { compute: '--cat-1', memory: '--cat-2', storage: '--cat-3', network: '--cat-4' };
@@ -33,6 +35,32 @@
   const shortSlice = s => String(s || '').replace(/^system\.slice\//, '');
   const fmtBytes = b => b >= 1024 ? (b / 1024).toFixed(1) + ' KB' : Math.round(b || 0) + ' B';
   const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+
+  // Views consume only contract v1.0. Warn once if the engine ships another version.
+  function checkSchema(msg) {
+    if (!msg || msg.schema_version === SCHEMA_VERSION) return true;
+    if (!schemaWarned) {
+      schemaWarned = true;
+      try { console.warn(`[Varangian] contract schema_version ${msg.schema_version} (expected ${SCHEMA_VERSION})`); } catch { /* noop */ }
+    }
+    return false;
+  }
+
+  function scopeChip(scope) {
+    const s = scope === 'system' ? 'system' : 'workload';
+    const label = s === 'system' ? 'system' : 'workload';
+    return `<span class="chip scope-chip scope-${s}" title="Scope: ${label}" aria-label="Scope: ${label}">${label}</span>`;
+  }
+
+  function warningNotices(warnings, max = 5) {
+    return (warnings || []).slice(0, max).map(w => {
+      const sev = w.severity === 'info' ? 'info' : 'warn';
+      return `<div class="notice notice-${sev}" data-warning-code="${esc(w.code)}" role="note">
+        <span class="notice-code">${esc(w.code || 'WARNING')}</span>
+        <span class="notice-msg">${esc(w.message || '')}</span>
+      </div>`;
+    }).join('');
+  }
 
   // Surgical DOM helpers: write only when values change to avoid layout thrashing.
   function setText(el, val) {
@@ -281,8 +309,10 @@
   }
 
   root.VarangianUI = {
+    SCHEMA_VERSION,
     CAT_KEYS, CAT_LABEL, CAT_COL, SVC_COL,
     icon, esc, usdHr, usdDay, usdMo, pct, fb, clock, shortSlice, fmtBytes, nowMs,
+    checkSchema, scopeChip, warningNotices,
     setText, setWidth, setHidden, setHtml, stackHtml, patchStack, legendHtml, svcTagHtml,
     overrideLabel, donutSvg, drawTimeline, bindChartHover
   };

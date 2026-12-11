@@ -7,7 +7,8 @@ const assert = require('assert');
 const { performance } = require('perf_hooks');
 const { MockTransport } = require('../src/transport');
 const { loadRates } = require('../src/prices');
-const { estimate, summarize, buildViewPayloads } = require('../src/estimator');
+const { estimate, summarize } = require('../src/estimator');
+const { buildViewPayloads } = require('../src/mock-contract');
 const cfg = require('../src/config');
 
 function createMiniDom() {
@@ -255,6 +256,14 @@ function mountView(scriptFile) {
       dom.click(card.querySelector('[data-remediate]'));
       assert(posted.some(m => m.type === 'remediate'), 'sidebar remediate click posts message');
       assert(!dom.document.getElementById('sb-anom').hidden, 'sidebar shows anomaly banner on spike');
+      assert(!dom.document.getElementById('sb-warn').hidden && Number(dom.document.getElementById('sb-warn-n').textContent) > 0,
+        'sidebar shows the engine warning count');
+      const sshCard = dom.document.getElementById('sb-list').children.find(card => {
+        const toggle = card.querySelector('[data-toggle]');
+        return toggle && toggle.dataset.toggle.includes('ssh.service');
+      });
+      assert(sshCard && !sshCard.querySelector('[data-role="action"]').innerHTML.includes('data-remediate'),
+        'sidebar hides remediation on protected slices');
     } else if (key === 'panel') {
       assert(dom.getDraws() > 0, 'bottom panel draws canvas timeline');
       const mover = dom.document.getElementById('pn-movers').children[0];
@@ -267,6 +276,19 @@ function mountView(scriptFile) {
       assert(dom.document.getElementById('kpi-hr').textContent.includes('/hr'), 'dashboard renders hourly KPI');
       assert(dom.document.getElementById('kpi-mo').textContent.includes('/mo'), 'dashboard renders monthly KPI');
       assert(dom.document.getElementById('ov-anomalies').innerHTML.includes('VARANGIAN_CROSS_AZ'), 'dashboard displays Cross-AZ alert');
+      const notices = dom.document.getElementById('ov-anomalies').innerHTML;
+      assert(notices.includes('FREE_EGRESS_TIER_NOTE'), 'dashboard renders free-egress info warning');
+      assert(notices.includes('PLACEHOLDER_IDENTITY'), 'dashboard renders placeholder-identity warning');
+      assert(notices.includes('notice-info') && notices.includes('notice-warn'), 'warnings use info and warn notice tones');
+      const sliceRows = dom.document.getElementById('ov-slices').children;
+      const sshRow = sliceRows.find(tr => tr.dataset.sliceName === 'ssh.service');
+      assert(sshRow, 'dashboard renders the protected ssh.service slice row');
+      const sshAction = sshRow.querySelector('[data-role="action"]');
+      assert(sshAction.innerHTML.includes('protected-chip') && !sshAction.innerHTML.includes('data-remediate'),
+        'remediable:false rows hide actions behind a Protected chip');
+      const workRow = sliceRows.find(tr => tr.dataset.sliceName === 'batch-worker.service');
+      assert(workRow && workRow.querySelector('[data-role="action"]').innerHTML.includes('data-remediate'),
+        'remediable:true workload rows expose an action');
       for (const tab of ['processes', 'carbon', 'remediation', 'overview']) {
         dom.click(dom.document.getElementById('tab-' + tab));
         assert(!dom.document.getElementById('sec-' + tab).hidden, `dashboard switches to ${tab} tab`);

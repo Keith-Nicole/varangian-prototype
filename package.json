@@ -74,6 +74,11 @@
         }
       },
       {
+        "command": "varangian.throttleIo",
+        "title": "Varangian: Throttle I/O (1,000 IOPS)",
+        "icon": "$(dashboard)"
+      },
+      {
         "command": "varangian.demoSpike",
         "title": "Varangian Mock: Toggle Cross-AZ Spike"
       },

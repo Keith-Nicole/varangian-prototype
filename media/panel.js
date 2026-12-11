@@ -1,4 +1,4 @@
-// Bottom Panel Webview — Live Cost Pulse Strip (compact horizontal layout, surgical DOM + Canvas).
+// Bottom Panel Webview — Live Cost Pulse Strip (contract v1.0, surgical DOM + Canvas).
 (function () {
   const vscode = acquireVsCodeApi();
   const UI = window.VarangianUI;
@@ -11,7 +11,7 @@
 
   app.innerHTML = `
     <div class="banner" id="pn-offline" style="--tone:var(--crit)" hidden>
-      <div class="banner-left">${UI.icon('alert')}<span class="banner-title">Daemon disconnected — cost pulse paused</span></div>
+      <div class="banner-left">${UI.icon('alert')}<span class="banner-title" id="pn-offline-title">Daemon disconnected — cost pulse paused</span></div>
       <button class="primary" id="pn-reconnect">Connect</button>
     </div>
 
@@ -20,7 +20,7 @@
         <div class="card-title">
           <span style="display:inline-flex;align-items:center;gap:6px;min-width:0">
             ${UI.icon('activity', 'ic-sm')}
-            <span>Live cost pulse</span>
+            <span>Workload burn</span>
             <span class="num" style="font-weight:500;color:var(--fg)" id="pn-rate">$0.0000/hr</span>
             <span class="num muted" id="pn-mo">$0.00/mo</span>
           </span>
@@ -50,13 +50,14 @@
               ${UI.icon('alert', 'ic-sm')}
               <span class="truncate" id="pn-anom-txt"></span>
             </div>
-            <button class="rem rem-xs" id="pn-anom-rem">${UI.icon('zap', 'ic-sm')} Remediate</button>
           </div>
           <div id="pn-movers"></div>
           <div class="muted" id="pn-empty" style="font-size:11px;padding:8px 0">Waiting for telemetry…</div>
         </div>
-        <div class="kpi-sub" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border-subtle);justify-content:space-between">
+        <div class="kpi-sub" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border-subtle);justify-content:space-between;flex-wrap:wrap">
           <span class="num muted" id="pn-host">—</span>
+          <span class="num muted" id="pn-sys">System $0.0000/hr</span>
+          <span class="num muted" id="pn-health" hidden></span>
           <span><span class="num" id="pn-co2">0.0 gCO₂/hr</span> <span class="dot-sep">·</span> <span class="num" id="pn-water">0.00 L/hr</span></span>
         </div>
       </div>
@@ -65,73 +66,98 @@
 
   const $ = id => document.getElementById(id);
   const el = {
-    offline: $('pn-offline'), rate: $('pn-rate'), mo: $('pn-mo'),
+    offline: $('pn-offline'), offlineTitle: $('pn-offline-title'), rate: $('pn-rate'), mo: $('pn-mo'),
     pause: $('pn-pause'), canvas: $('pn-canvas'), tip: $('pn-tip'),
     overhead: $('pn-overhead'), anomPill: $('pn-anom-pill'),
-    anom: $('pn-anom'), anomTxt: $('pn-anom-txt'), anomRem: $('pn-anom-rem'),
+    anom: $('pn-anom'), anomTxt: $('pn-anom-txt'),
     movers: $('pn-movers'), empty: $('pn-empty'),
-    host: $('pn-host'), co2: $('pn-co2'), water: $('pn-water')
+    host: $('pn-host'), sys: $('pn-sys'), health: $('pn-health'), co2: $('pn-co2'), water: $('pn-water')
   };
 
-  let topAnomSlice = '';
-
-  function makeMover(slice) {
+  function makeMover(g) {
+    const key = g.cgroup_path || g.cgroup_id;
     const row = document.createElement('div');
-    row.className = 'mover-row';
-    row.dataset.slice = slice;
+    row.className = 'mover-row' + (g.scope === 'system' ? ' scope-system' : '');
+    row.dataset.cgroupPath = key;
     row.innerHTML = `
-      <span class="truncate" style="font-weight:500" title="${UI.esc(slice)}">${UI.esc(UI.shortSlice(slice))}</span>
+      <span class="truncate" style="font-weight:500" title="${UI.esc(key)}">${UI.esc(g.slice_name || UI.shortSlice(key))}</span>
       <div class="svc-bar" data-role="bar"><span data-bar-fill style="width:0%"></span></div>
       <span class="num row-value" data-role="hr"></span>
-      <button class="rem rem-xs" data-remediate="${UI.esc(slice)}" aria-label="Remediate ${UI.esc(slice)}" title="Remediate ${UI.esc(slice)}">${UI.icon('zap', 'ic-sm')}</button>
+      <span data-role="action" class="mover-action"></span>
     `;
     return row;
   }
 
   function redraw() {
     if (!S) return;
-    UI.drawTimeline(el.canvas, S.history || [], { hoverIdx, height: 124 });
+    const history = (S.view_state && S.view_state.history) || [];
+    UI.drawTimeline(el.canvas, history, { hoverIdx, height: 124 });
   }
 
   function patch() {
     if (!S) return;
     const t0 = UI.nowMs();
-    UI.setHidden(el.offline, S.connected);
-    const prof = S.profile;
-    UI.setText(el.host, prof ? `${prof.type} · ${prof.az}` : '—');
+    const hb = S.host_banner;
+    const snap = S.cost_snapshot;
+    const totals = (snap && snap.totals) || {};
+    const work = totals.workloads_only || {};
+    const env = totals.environmental || {};
+    const conn = (snap && snap.connection) || { state: S.connected ? 'connected' : 'disconnected' };
+    const warnings = (snap && snap.warnings) || [];
 
-    if (S.totals) {
-      UI.setText(el.rate, UI.usdHr(S.totals.usdHr) + '/hr');
-      UI.setText(el.mo, UI.usdMo(S.totals.usdMo) + '/mo');
-      UI.setText(el.co2, S.totals.gco2Hr.toFixed(1) + ' gCO₂/hr');
-      UI.setText(el.water, S.totals.waterHr.toFixed(2) + ' L/hr');
+    UI.setHidden(el.offline, conn.state === 'connected');
+    UI.setText(el.offlineTitle, conn.state === 'reconnecting' ? 'Daemon reconnecting — cost pulse paused' : 'Daemon disconnected — cost pulse paused');
+    UI.setText(el.host, hb ? `${hb.instance_type} · ${hb.availability_zone}` : '—');
+
+    if (snap) {
+      UI.setText(el.rate, UI.usdHr(work.direct_usd_hr) + '/hr');
+      UI.setText(el.mo, UI.usdMo(work.projected_monthly_usd) + '/mo');
+      UI.setText(el.co2, Number(env.gco2eq_hr || 0).toFixed(1) + ' gCO₂/hr');
+      UI.setText(el.water, Number(env.water_liters_hr || 0).toFixed(2) + ' L/hr');
+      UI.setText(el.sys, 'System ' + UI.usdHr((totals.system_overhead || {}).direct_usd_hr) + '/hr');
     }
 
-    const anoms = S.anomalies || [];
-    UI.setHidden(el.anom, !anoms.length);
-    if (anoms.length) {
-      topAnomSlice = anoms[0].slice;
+    const health = [];
+    if (conn.dropped_frames) health.push(`${conn.dropped_frames} dropped`);
+    if (conn.malformed_lines) health.push(`${conn.malformed_lines} malformed`);
+    if (conn.seq_gaps) health.push(`${conn.seq_gaps} gaps`);
+    UI.setHidden(el.health, !health.length);
+    UI.setText(el.health, health.join(' · '));
+
+    const warns = warnings.filter(w => w.severity !== 'info');
+    UI.setHidden(el.anom, !warns.length);
+    if (warns.length) {
       el.anomPill.className = 'pill chip-warn';
-      UI.setText(el.anomPill, `${anoms.length} alert${anoms.length > 1 ? 's' : ''}`);
-      UI.setText(el.anomTxt, `${UI.shortSlice(anoms[0].slice)}: ${anoms[0].title}`);
+      UI.setText(el.anomPill, `${warns.length} warning${warns.length > 1 ? 's' : ''}`);
+      UI.setText(el.anomTxt, `${warns[0].code}: ${warns[0].message}`);
     } else {
-      topAnomSlice = '';
       el.anomPill.className = 'pill';
-      UI.setText(el.anomPill, S.connected ? 'Nominal' : 'Offline');
+      UI.setText(el.anomPill, conn.state === 'connected' ? 'Nominal' : conn.state);
     }
 
-    const slices = (S.topSlices || []).slice(0, 5);
+    const slices = ((snap && snap.slices) || []).slice(0, 5);
     UI.setHidden(el.empty, slices.length > 0);
-    const maxUsd = Math.max(1e-9, ...slices.map(x => x.usdHr));
+    const maxUsd = Math.max(1e-9, ...slices.map(x => x.direct_usd_hr));
     const seen = new Set();
     for (const g of slices) {
-      seen.add(g.slice);
-      let row = rowMap.get(g.slice);
-      if (!row) { row = makeMover(g.slice); rowMap.set(g.slice, row); }
-      UI.setWidth(row.querySelector('[data-bar-fill]'), (g.usdHr / maxUsd) * 100);
-      UI.setText(row.querySelector('[data-role="hr"]'), UI.usdHr(g.usdHr) + '/hr');
-      const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(g.cat[k])}/hr`).join(' · ');
-      row.setAttribute('title', `${UI.shortSlice(g.slice)} — ${split}`);
+      const key = g.cgroup_path || g.cgroup_id;
+      seen.add(key);
+      let row = rowMap.get(key);
+      if (!row) { row = makeMover(g); rowMap.set(key, row); }
+      UI.setWidth(row.querySelector('[data-bar-fill]'), (g.direct_usd_hr / maxUsd) * 100);
+      UI.setText(row.querySelector('[data-role="hr"]'), UI.usdHr(g.direct_usd_hr) + '/hr');
+      const cat = g.categories || {};
+      const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(cat[k + '_usd_hr'])}/hr`).join(' · ');
+      row.setAttribute('title', `${g.slice_name} — ${split}`);
+      row.className = 'mover-row' + (g.scope === 'system' ? ' scope-system' : '');
+      const action = row.querySelector('[data-role="action"]');
+      if (action) {
+        if (g.remediable) {
+          UI.setHtml(action, `<button class="rem rem-xs" data-remediate="${UI.esc(key)}" aria-label="Remediate ${UI.esc(g.slice_name)}" title="Remediate ${UI.esc(g.slice_name)}">${UI.icon('zap', 'ic-sm')}</button>`);
+        } else {
+          UI.setHtml(action, `<span class="chip protected-chip" title="Denylisted system slice (target_protected)">${UI.icon('lock', 'ic-sm')}</span>`);
+        }
+      }
       el.movers.appendChild(row);
     }
     for (const [k, row] of rowMap.entries()) {
@@ -143,7 +169,7 @@
     UI.setText(el.overhead, `Patch ${dt.toFixed(2)} ms · ${UI.fmtBytes(S.ipcBytes || 0)}`);
   }
 
-  UI.bindChartHover(el.canvas, el.tip, () => (S && S.history) || [], idx => {
+  UI.bindChartHover(el.canvas, el.tip, () => ((S && S.view_state && S.view_state.history) || []), idx => {
     hoverIdx = idx;
     redraw();
   });
@@ -159,8 +185,6 @@
       el.pause.setAttribute('title', paused ? 'Resume live chart' : 'Pause live chart');
       el.pause.setAttribute('aria-label', paused ? 'Resume live chart' : 'Pause live chart');
       if (!paused && S) patch();
-    } else if (t.closest('#pn-anom-rem') && topAnomSlice) {
-      vscode.postMessage({ type: 'remediate', slice: topAnomSlice });
     } else {
       const rem = t.closest('[data-remediate]');
       if (rem) vscode.postMessage({ type: 'remediate', slice: rem.dataset.remediate });
@@ -168,7 +192,9 @@
   });
 
   window.addEventListener('message', e => {
-    S = e.data;
+    const msg = e.data;
+    if (!msg || !UI.checkSchema(msg)) return;
+    S = msg;
     if (!paused) patch();
   });
   vscode.postMessage({ type: 'ready' });

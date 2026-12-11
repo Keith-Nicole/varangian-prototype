@@ -169,6 +169,8 @@ button.rem .codicon { color: var(--accent); }
 button.rem-xs { padding: 2px 7px; font-size: var(--fs-11); }
 button.rem-xs .codicon { font-size: 11px; width: 11px; height: 11px; }
 button.danger { color: var(--crit); border-color: var(--border); }
+button.ghost { border-color: var(--border); background: transparent; color: var(--fg-muted); }
+button.ghost:hover { background: var(--bg-elev-2); color: var(--fg); }
 button.active-toggle { color: var(--warn); border-color: var(--border); }
 
 /* Status + chips */
@@ -418,6 +420,57 @@ button.active-toggle { color: var(--warn); border-color: var(--border); }
 .mini-stat { padding: 6px 8px; border: 1px solid var(--border-subtle); border-radius: var(--r-sm); background: var(--bg-subtle); min-width: 0; }
 .mini-stat .k { font-size: var(--fs-11); color: var(--fg-muted); }
 .mini-stat .v { margin-top: 1px; font-size: var(--fs-13); font-weight: 500; color: var(--fg); }
+.recon-list { display: flex; flex-direction: column; gap: 2px; margin-top: var(--space-2); }
+.recon-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); font-size: var(--fs-11); color: var(--fg-muted); }
+.recon-row .num { color: var(--fg); }
+
+/* Contract v1.0: scope, warnings, rates, connection health */
+.pricing-line { font-size: var(--fs-11); color: var(--fg-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.egress-note { margin: 0 0 var(--space-2); font-size: var(--fs-11); color: var(--fg-subtle); }
+.health { font-size: var(--fs-11); }
+.warn-count { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); background: color-mix(in srgb, var(--warn) 8%, transparent); }
+.warn-count:hover { background: color-mix(in srgb, var(--warn) 16%, transparent); }
+
+.scope-chip { font-size: 10px; padding: 0 6px; border-color: var(--border-subtle); color: var(--fg-muted); background: transparent; }
+.scope-chip.scope-system { color: var(--fg-subtle); border-style: dashed; }
+.scope-system .row-title,
+.scope-system .row-value,
+.scope-system .slice-name,
+.scope-system b,
+.mover-row.scope-system > :first-child,
+tr.scope-system td { color: var(--fg-muted); }
+.slice-card.scope-system { opacity: 0.82; }
+.slice-card.scope-system:hover, .slice-card.scope-system.open { opacity: 1; }
+.protected-chip { color: var(--fg-subtle); border-color: var(--border-subtle); background: transparent; }
+.protected-chip .codicon { color: var(--fg-subtle); }
+.exited-badge { color: var(--fg); border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+
+.notice { display: flex; gap: var(--space-2); align-items: baseline; padding: 5px 9px; margin-bottom: 4px; border: 1px solid var(--border-subtle); border-left: 2px solid var(--tone, var(--fg-muted)); border-radius: var(--r-sm); background: color-mix(in srgb, var(--tone, var(--fg-muted)) 5%, transparent); font-size: var(--fs-11); }
+.notice-info { --tone: var(--fg-muted); }
+.notice-warn { --tone: var(--warn); background: color-mix(in srgb, var(--warn) 8%, transparent); }
+.notice-code { flex: 0 1 auto; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 10px; color: var(--tone, var(--fg-muted)); }
+.notice-info .notice-code { color: var(--fg-muted); }
+.notice-msg { min-width: 0; color: var(--fg-muted); }
+.notice-head { margin: 0 0 5px; font-size: var(--fs-11); }
+
+.toggle-group { display: inline-flex; align-items: center; padding: 1px; border: 1px solid var(--border-subtle); border-radius: var(--r-sm); background: var(--bg-subtle); }
+.toggle-btn { padding: 2px 8px; border: 0; border-radius: calc(var(--r-sm) - 2px); background: transparent; color: var(--fg-muted); font-size: var(--fs-11); font-weight: 500; white-space: nowrap; }
+.toggle-btn:hover { background: transparent; color: var(--fg); }
+.toggle-btn.active { background: var(--bg-elev-2); color: var(--fg); box-shadow: inset 0 -1px 0 var(--accent); }
+
+.rates-card { margin-top: var(--space-3); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg-elev); }
+.rates-card > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 8px 10px; cursor: pointer; font-size: var(--fs-11); color: var(--title-fg); list-style: none; }
+.rates-card > summary::-webkit-details-marker { display: none; }
+.rates-card > summary:hover { background: var(--bg-subtle); }
+.rates-card .table-wrap { border: 0; border-top: 1px solid var(--border-subtle); border-radius: 0; max-height: 40vh; }
+.rates-card code { font-size: 10px; }
+
+.status-chip { font-size: 10px; text-transform: lowercase; }
+.status-applied { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.status-pending { color: var(--fg-muted); }
+.status-rejected { color: var(--crit); border-color: color-mix(in srgb, var(--crit) 45%, var(--border)); background: color-mix(in srgb, var(--crit) 8%, transparent); }
+.status-timeout { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); background: color-mix(in srgb, var(--warn) 8%, transparent); }
+.status-not_yet_implemented { color: var(--fg-subtle); border-style: dashed; }
 
 /* Sidebar */
 .sb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }

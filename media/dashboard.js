@@ -1,4 +1,4 @@
-// Full Dashboard Webview — Project Varangian FinOps Studio (surgical DOM updates + Canvas).
+// Full Dashboard Webview — Project Varangian FinOps Studio (contract v1.0, surgical DOM + Canvas).
 (function () {
   const vscode = acquireVsCodeApi();
   const UI = window.VarangianUI;
@@ -19,7 +19,11 @@
   let searchQuery = '';
   let sortKey = 'usd';
   let sortDir = -1;
+  let costMode = 'direct';
+  let selectedProcessKey = null;
   const sliceRowMap = new Map();
+
+  const AMORTIZED_TIP = 'Amortized spreads the full provisioned host rate across workload rows. On a quiet host a 1% CPU process can therefore show close to the full host rate.';
 
   app.innerHTML = `
     <header class="topbar">
@@ -28,6 +32,7 @@
         <div style="min-width:0">
           <div class="brand-name">Varangian <span class="brand-dim">FinOps Studio</span></div>
           <div class="brand-sub" id="db-host">Connecting to host telemetry…</div>
+          <div class="pricing-line" id="db-pricing">Pricing provenance pending…</div>
         </div>
       </div>
       <div class="toolbar">
@@ -35,6 +40,9 @@
           <span class="dot dot-live" id="db-dot"></span>
           <span id="db-status-txt">Waiting</span>
         </span>
+        <span class="num muted health" id="db-health" hidden></span>
+        <button class="pill warn-count" id="db-warn" hidden title="Engine warnings" aria-label="Engine warnings">${UI.icon('alert', 'ic-sm')}<span id="db-warn-n" class="num">0</span></button>
+        <button id="db-export" class="ghost" title="Export FOCUS 1.2 CSV from the engine">${UI.icon('external', 'ic-sm')} Export FOCUS 1.2 CSV</button>
         <button id="db-pause" title="Pause live stream" aria-label="Pause live stream">${UI.icon('pause', 'ic-sm')} <span id="db-pause-lbl">Pause</span></button>
         <div class="demo-wrap" id="db-demo-wrap" hidden>
           <button id="db-demo-btn" aria-expanded="false">${UI.icon('sliders', 'ic-sm')} Mock demo</button>
@@ -48,8 +56,10 @@
       </div>
     </header>
 
+    <p class="egress-note" id="db-egress-note">AWS account-wide 100 GB/month free egress is not subtracted per host; marginal egress rates are list equivalents.</p>
+
     <div class="banner" id="db-offline" style="--tone:var(--crit)" hidden>
-      <div class="banner-left">${UI.icon('alert')}<span class="banner-title">Daemon disconnected.</span><span class="muted">Showing the last captured snapshot.</span></div>
+      <div class="banner-left">${UI.icon('alert')}<span class="banner-title" id="db-offline-title">Daemon disconnected.</span><span class="muted">Showing the last captured snapshot.</span></div>
       <button class="primary" id="db-reconnect">Reconnect</button>
     </div>
 
@@ -65,33 +75,37 @@
     </nav>
 
     <main>
-      <!-- TAB 1: COST OVERVIEW (Hero FinOps Narrative) -->
+      <!-- TAB 1: COST OVERVIEW -->
       <section id="sec-overview" role="tabpanel" aria-labelledby="tab-overview">
         <div id="ov-anomalies"></div>
 
         <div class="grid-kpis">
           <div class="card">
-            <div class="card-title"><span>Attributed cloud spend</span><span class="hint">Projected ×730h</span></div>
+            <div class="card-title"><span>Workload burn (direct)</span><span class="hint">Projected ×730h</span></div>
             <div class="kpi-val num" id="kpi-hr">$0.0000/hr</div>
             <div class="kpi-sub">
               <span class="num" id="kpi-day">$0.00/day</span>
               <span class="dot-sep">·</span>
               <span class="num" id="kpi-mo">$0.00/mo</span>
             </div>
+            <div class="kpi-sub"><span class="num muted" id="ov-system">System overhead $0.0000/hr</span></div>
           </div>
 
           <div class="card">
-            <div class="card-title"><span>Host rate vs. idle capacity</span><span class="hint num" id="kpi-host-rate">$0.00/hr EC2</span></div>
+            <div class="card-title"><span>Host reconciliation</span><span class="hint num" id="kpi-host-rate">$0.00/hr EC2</span></div>
             <div class="kpi-val num" id="kpi-full-bill">$0.0000/hr</div>
             <div class="host-grid">
-              <div class="mini-stat"><div class="k">Used host</div><div class="v num" id="kpi-used-host">$0.00</div></div>
+              <div class="mini-stat"><div class="k">Provisioned</div><div class="v num" id="kpi-prov">$0.00</div></div>
               <div class="mini-stat"><div class="k">Idle host</div><div class="v num" id="kpi-idle-host">$0.00</div></div>
-              <div class="mini-stat"><div class="k">EBS + net</div><div class="v num" id="kpi-ext-host">$0.00</div></div>
+              <div class="mini-stat"><div class="k">NAT uptime</div><div class="v num" id="kpi-nat">$0.00</div></div>
+              <div class="mini-stat"><div class="k">Public IPv4</div><div class="v num" id="kpi-ipv4">$0.00</div></div>
             </div>
+            <div class="recon-list" id="ov-recon"></div>
+            <div class="kpi-sub"><span class="num muted" id="kpi-used-host">$0.00 used</span><span class="dot-sep">·</span><span class="num muted" id="kpi-ext-host">$0.00 NAT/IPv4</span></div>
           </div>
 
           <div class="card">
-            <div class="card-title"><span>Primary cost driver</span><span class="hint num" id="kpi-top-share">0%</span></div>
+            <div class="card-title"><span>Primary workload driver</span><span class="hint num" id="kpi-top-share">0%</span></div>
             <div class="kpi-val truncate" style="font-size:20px" id="kpi-top-slice">—</div>
             <div class="kpi-sub">
               <span class="num" id="kpi-top-val">$0.0000/hr</span>
@@ -106,7 +120,7 @@
             <div class="kpi-sub">
               <span class="num" id="kpi-water">0.00 L/hr water</span>
               <span class="dot-sep">·</span>
-              <span class="num" id="kpi-pids">0 PIDs</span>
+              <span class="num" id="kpi-pids">0 processes</span>
             </div>
           </div>
         </div>
@@ -114,7 +128,7 @@
         <div class="card" style="margin-bottom:12px">
           <div class="card-title">
             <span>Cost burn timeline <span class="hint">60-tick window · hover to inspect</span></span>
-            <span class="legend">${UI.legendHtml()} <span class="leg-item"><span class="swatch-anom"></span><span>Anomaly</span></span></span>
+            <span class="legend">${UI.legendHtml()} <span class="leg-item"><span class="swatch-anom"></span><span>Warning</span></span></span>
           </div>
           <div class="chart-box">
             <canvas class="chart-canvas" id="db-canvas" aria-label="Stacked hourly cost over time"></canvas>
@@ -124,7 +138,7 @@
 
         <div class="grid-2">
           <div class="card">
-            <div class="card-title"><span>Cost attribution</span><span class="hint">category &amp; AWS services</span></div>
+            <div class="card-title"><span>Workload cost attribution</span><span class="hint">category &amp; AWS services</span></div>
             <div class="donut-wrap">
               <div id="ov-donut"></div>
               <div class="bar-list" id="ov-cats"></div>
@@ -134,18 +148,36 @@
           </div>
 
           <div class="card">
-            <div class="card-title"><span>Top cost services</span><span class="hint">cgroup slices · by $/hr</span></div>
+            <div class="card-title">
+              <span>Top cost slices</span>
+              <span class="toolbar">
+                <span class="toggle-group" role="group" aria-label="Cost basis">
+                  <button class="toggle-btn active" id="ov-mode-direct" data-cost-mode="direct" aria-pressed="true">Direct</button>
+                  <button class="toggle-btn" id="ov-mode-amortized" data-cost-mode="amortized" aria-pressed="false" title="${AMORTIZED_TIP}">Amortized</button>
+                </span>
+              </span>
+            </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Slice</th><th class="num">Hourly / monthly</th><th>Share of burn</th><th class="cell-action">Action</th></tr></thead>
+                <thead><tr><th>Slice</th><th class="num" id="ov-cost-head">Direct /hr</th><th>Share of burn</th><th class="cell-action">Action</th></tr></thead>
                 <tbody id="ov-slices"></tbody>
               </table>
             </div>
           </div>
         </div>
 
+        <details class="rates-card" id="ov-rates-card">
+          <summary><span id="ov-rates-label">Rates used</span><span class="hint">pricing_meta.unit_rates</span></summary>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Rate key</th><th class="num">Unit rate</th></tr></thead>
+              <tbody id="ov-rates"></tbody>
+            </table>
+          </div>
+        </details>
+
         <p class="foot-note">
-          <b>Allocation model:</b> 9:1 compute/memory split (90% EC2 rate → vCPU, 10% → memory). Storage apportions provisioned gp3 cost by IOPS share. Network bills outbound TX on <code>PublicInternetEgress</code> and <code>CrossAZTransfer</code>. <b>Host vs. Idle</b> shows unutilized EC2 capacity separately from external egress/EBS charges.
+          <b>Allocation model:</b> 9:1 compute/memory split (90% EC2 rate → vCPU, 10% → memory). Storage apportions provisioned gp3 cost by IOPS share. Network bills outbound TX on <code>PublicInternetEgress</code> and <code>CrossAZTransfer</code>. <b>Workload burn</b> excludes system overhead; <b>Host reconciliation</b> shows provisioned, NAT, public IPv4 and idle capacity. Protected system slices are denylisted from remediation.
         </p>
       </section>
 
@@ -154,10 +186,14 @@
         <div class="filter-bar">
           <div class="search-wrap">
             ${UI.icon('search', 'ic-sm')}
-            <input class="search-input" id="pr-search" type="search" placeholder="Filter by slice, process, PID, or AWS service…" aria-label="Filter processes">
+            <input class="search-input" id="pr-search" type="search" placeholder="Filter by slice, process, tgid, process_key, or AWS service…" aria-label="Filter processes">
           </div>
-          <span class="pill num" id="pr-count">0 PIDs</span>
+          <span class="pill num" id="pr-count">0 processes</span>
           <span class="pill num muted" id="pr-ts">--:--:--</span>
+          <span class="toggle-group" role="group" aria-label="Cost basis">
+            <button class="toggle-btn active" id="pr-mode-direct" data-cost-mode="direct" aria-pressed="true">Direct</button>
+            <button class="toggle-btn" id="pr-mode-amortized" data-cost-mode="amortized" aria-pressed="false" title="${AMORTIZED_TIP}">Amortized</button>
+          </span>
         </div>
         <div class="table-wrap">
           <table>
@@ -166,17 +202,18 @@
                 <th>Slice</th>
                 <th class="num"><button class="sort-btn" data-sort="pid">PID</button></th>
                 <th>Process</th>
-                <th class="num"><button class="sort-btn" data-sort="usd">Cost / hr</button></th>
+                <th class="num" id="pr-cost-head"><button class="sort-btn" data-sort="usd">Direct /hr</button></th>
                 <th class="num"><button class="sort-btn" data-sort="cpu">CPU % / Δ ns</button></th>
                 <th class="num"><button class="sort-btn" data-sort="rss">RSS memory</button></th>
                 <th class="num">Disk R / W (ops)</th>
                 <th class="num">Net TX / RX</th>
-                <th>AWS services</th>
+                <th>AWS service</th>
               </tr>
             </thead>
             <tbody id="pr-body"></tbody>
           </table>
         </div>
+        <p class="foot-note">Rows are keyed by <code>process_key</code> (<code>tgid:start_time_ticks</code>) so PID reuse never merges unrelated processes. <code>cgroup_id</code> stays a string end-to-end.</p>
       </section>
 
       <!-- TAB 3: CARBON & WATER -->
@@ -195,7 +232,7 @@
           <div class="card">
             <div class="card-title"><span>Grid carbon intensity</span></div>
             <div class="kpi-val num" id="cb-grid">—</div>
-            <div class="kpi-sub">src/config.js (mock placeholder)</div>
+            <div class="kpi-sub" id="cb-src">environmental.source_label</div>
           </div>
           <div class="card">
             <div class="card-title"><span>PUE · WUE · power envelope</span></div>
@@ -204,7 +241,7 @@
           </div>
         </div>
         <div class="card">
-          <div class="card-title"><span>Per-service carbon &amp; water attribution</span></div>
+          <div class="card-title"><span>Per-slice carbon &amp; water attribution</span></div>
           <div class="table-wrap">
             <table>
               <thead><tr><th>Slice</th><th class="num">Carbon / hr</th><th class="num">Water / hr</th><th>Relative share</th></tr></thead>
@@ -212,7 +249,7 @@
             </table>
           </div>
         </div>
-        <p class="foot-note"><b>Energy model:</b> <code>E = [(Pmin · share + (Pmax − Pmin) · util) · PUE] · Δt</code>. Carbon = <code>E · gridIntensity</code>; Water = <code>E · WUE</code>.</p>
+        <p class="foot-note"><b>Energy model:</b> <code>E = [(Pmin · share + (Pmax − Pmin) · util) · PUE] · Δt</code>. Carbon = <code>E · gridIntensity</code>; Water = <code>E · WUE</code>. Environmental figures are placeholder mock values.</p>
       </section>
 
       <!-- TAB 4: REMEDIATION & AUDIT -->
@@ -225,17 +262,17 @@
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Slice</th><th class="num">Burn</th><th>Policy</th><th class="cell-action">Action</th></tr></thead>
+                <thead><tr><th>Slice</th><th class="num">Direct burn</th><th>Policy</th><th class="cell-action">Action</th></tr></thead>
                 <tbody id="rm-slices"></tbody>
               </table>
             </div>
-            <p class="foot-note">Try remediating <code>ssh.service</code> to verify allowlist rejection (<code>-32001 target_protected</code>).</p>
+            <p class="foot-note">Protected slices are <b>denylisted</b> system slices. Try remediating <code>ssh.service</code> to verify the <code>-32001 target_protected</code> rejection.</p>
           </div>
           <div class="card">
-            <div class="card-title"><span>JSON-RPC remediation &amp; stream audit</span><span class="hint">last 30 events</span></div>
+            <div class="card-title"><span>Remediation &amp; stream audit</span><span class="hint">last 30 events · 5000 ms timeout</span></div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Time</th><th>Event</th><th>Detail</th></tr></thead>
+                <thead><tr><th>ID</th><th>Action</th><th>Status</th><th>Target</th><th>Kernel / value</th><th class="num">Latency</th><th>Detail</th></tr></thead>
                 <tbody id="rm-log"></tbody>
               </table>
             </div>
@@ -245,26 +282,42 @@
     </main>
 
     <footer class="overhead-bar">
-      <span>Varangian · zero-build visibility-gated frontend</span>
+      <span>Varangian · zero-build visibility-gated frontend · contract v1.0</span>
       <span class="num" id="db-overhead">Patch 0.00 ms · 0 B IPC</span>
     </footer>
   `;
 
   const $ = id => document.getElementById(id);
   const el = {
-    host: $('db-host'), dot: $('db-dot'), statusTxt: $('db-status-txt'),
-    pause: $('db-pause'), pauseLbl: $('db-pause-lbl'),
-    offline: $('db-offline'), badgeAnom: $('badge-anom'), badgeProcs: $('badge-procs'), badgeRemed: $('badge-remed'),
+    host: $('db-host'), pricing: $('db-pricing'), dot: $('db-dot'), statusTxt: $('db-status-txt'),
+    health: $('db-health'), warn: $('db-warn'), warnN: $('db-warn-n'),
+    pause: $('db-pause'), pauseLbl: $('db-pause-lbl'), exportBtn: $('db-export'),
+    offline: $('db-offline'), offlineTitle: $('db-offline-title'),
+    badgeAnom: $('badge-anom'), badgeProcs: $('badge-procs'), badgeRemed: $('badge-remed'),
     demoWrap: $('db-demo-wrap'), demoBtn: $('db-demo-btn'), demoPop: $('db-demo-pop'),
     demoSpike: $('db-demo-spike'), spikeLbl: $('db-spike-lbl'), connLbl: $('db-conn-lbl'),
     canvas: $('db-canvas'), tip: $('db-tip'), overhead: $('db-overhead'),
     ovAnoms: $('ov-anomalies'), ovDonut: $('ov-donut'), ovCats: $('ov-cats'),
-    ovSvcs: $('ov-svcs'), ovSlices: $('ov-slices'),
-    prSearch: $('pr-search'), prCount: $('pr-count'), prTs: $('pr-ts'), prBody: $('pr-body'),
+    ovSvcs: $('ov-svcs'), ovSlices: $('ov-slices'), ovRecon: $('ov-recon'),
+    ovSystem: $('ov-system'), ovCostHead: $('ov-cost-head'), ovRates: $('ov-rates'), ovRatesLabel: $('ov-rates-label'),
+    prSearch: $('pr-search'), prCount: $('pr-count'), prTs: $('pr-ts'), prBody: $('pr-body'), prCostHead: $('pr-cost-head'),
     cbCo2: $('cb-co2'), cbCo2Mo: $('cb-co2-mo'), cbWater: $('cb-water'), cbWaterMo: $('cb-water-mo'),
-    cbGrid: $('cb-grid'), cbPue: $('cb-pue'), cbWatts: $('cb-watts'), cbBody: $('cb-body'),
+    cbGrid: $('cb-grid'), cbSrc: $('cb-src'), cbPue: $('cb-pue'), cbWatts: $('cb-watts'), cbBody: $('cb-body'),
     rmReset: $('rm-reset'), rmSlices: $('rm-slices'), rmLog: $('rm-log')
   };
+
+  function catOf(categories) {
+    const c = categories || {};
+    return {
+      compute: c.compute_usd_hr || 0,
+      memory: c.memory_usd_hr || 0,
+      storage: c.storage_usd_hr || 0,
+      network: c.network_usd_hr || 0
+    };
+  }
+
+  function rateOf(g) { return costMode === 'amortized' ? g.amortized_usd_hr : g.direct_usd_hr; }
+  function costLabel() { return costMode === 'amortized' ? 'Amortized (host share)' : 'Direct /hr'; }
 
   function setTab(next) {
     if (!TABS.some(([k]) => k === next)) return;
@@ -279,265 +332,323 @@
     patch();
   }
 
-  function makeSliceRow(slice) {
+  function makeSliceRow(g) {
+    const key = g.cgroup_path || g.cgroup_id;
     const tr = document.createElement('tr');
-    tr.dataset.slice = slice;
+    tr.dataset.cgroupPath = key;
+    tr.dataset.sliceName = g.slice_name || UI.shortSlice(key);
     tr.innerHTML = `
-      <td><div class="row-title" title="${UI.esc(slice)}">${UI.esc(UI.shortSlice(slice))}</div><div class="row-tags" data-role="tag"></div></td>
+      <td><div class="row-title" title="${UI.esc(key)}">${UI.esc(g.slice_name || UI.shortSlice(key))}</div><div class="row-tags" data-role="tag"></div></td>
       <td class="num"><div class="row-value" data-role="hr"></div><div class="muted" data-role="mo"></div></td>
       <td style="min-width:120px"><div class="svc-bar" data-role="bar"><span data-bar-fill style="width:0%"></span></div></td>
-      <td class="cell-action"><button class="rem rem-xs" data-remediate="${UI.esc(slice)}" aria-label="Remediate ${UI.esc(slice)}">${UI.icon('zap', 'ic-sm')} Remediate</button></td>
+      <td class="cell-action" data-role="action"></td>
     `;
     return tr;
   }
 
-  function patchOverview(sum) {
-    const t = sum.totals, h = sum.host, anoms = sum.anomalies || [];
+  function patchOverview(snap, hb) {
+    const t = snap.totals || {};
+    const work = t.workloads_only || {};
+    const sys = t.system_overhead || {};
+    const recon = t.host_reconciliation || {};
+    const env = t.environmental || {};
+    const slices = snap.slices || [];
+    const warnings = snap.warnings || [];
 
-    // Anomaly alerts
-    const anomHtml = anoms.map(a => `
-      <div class="banner" style="--tone:var(--warn)">
-        <div class="banner-left">
-          ${UI.icon('alert')}
-          <div style="min-width:0">
-            <span class="banner-title">${UI.esc(a.title)}</span>
-            <span class="pill num" style="margin:0 6px">${UI.esc(a.code)}</span>
-            <span class="muted"><b>${UI.esc(UI.shortSlice(a.slice))}</b> — ${UI.esc(a.detail)}</span>
-          </div>
-        </div>
-        <button class="rem rem-xs" data-remediate="${UI.esc(a.slice)}">${UI.icon('zap', 'ic-sm')} Remediate</button>
-      </div>
-    `).join('');
-    UI.setHtml(el.ovAnoms, anomHtml);
+    UI.setHtml(el.ovAnoms, warnings.length
+      ? `<div class="notice-head muted">${warnings.length} engine warning${warnings.length > 1 ? 's' : ''}</div>${UI.warningNotices(warnings, 8)}`
+      : '');
 
-    // Hero KPIs
-    UI.setText($('kpi-hr'), UI.usdHr(t.usdHr) + '/hr');
-    UI.setText($('kpi-day'), UI.usdDay(t.usdDay) + '/day');
-    UI.setText($('kpi-mo'), UI.usdMo(t.usdMo) + '/mo');
+    UI.setText($('kpi-hr'), UI.usdHr(work.direct_usd_hr) + '/hr');
+    UI.setText($('kpi-day'), UI.usdDay((work.direct_usd_hr || 0) * 24) + '/day');
+    UI.setText($('kpi-mo'), UI.usdMo(work.projected_monthly_usd) + '/mo');
+    UI.setText(el.ovSystem, `System overhead ${UI.usdHr(sys.direct_usd_hr)}/hr · ${UI.usdMo(sys.projected_monthly_usd)}/mo`);
 
-    UI.setText($('kpi-host-rate'), UI.usdHr(h.rateHr) + '/hr EC2');
-    UI.setText($('kpi-full-bill'), UI.usdHr(h.fullBillHr) + '/hr');
-    UI.setText($('kpi-used-host'), UI.usdHr(h.attributedHostHr));
-    UI.setText($('kpi-idle-host'), UI.usdHr(h.idleHostHr));
-    UI.setText($('kpi-ext-host'), UI.usdHr(h.externalHr));
+    UI.setText($('kpi-host-rate'), UI.usdHr(recon.provisioned_instance_usd_hr) + '/hr EC2');
+    UI.setText($('kpi-full-bill'), UI.usdHr(recon.total_host_usd_hr) + '/hr');
+    UI.setText($('kpi-prov'), UI.usdHr(recon.provisioned_instance_usd_hr));
+    UI.setText($('kpi-idle-host'), UI.usdHr(recon.idle_host_usd_hr));
+    UI.setText($('kpi-nat'), UI.usdHr(recon.nat_uptime_usd_hr));
+    UI.setText($('kpi-ipv4'), UI.usdHr(recon.public_ipv4_usd_hr));
+    UI.setText($('kpi-used-host'), UI.usdHr(work.direct_usd_hr) + ' workload');
+    UI.setText($('kpi-ext-host'), UI.usdHr((recon.nat_uptime_usd_hr || 0) + (recon.public_ipv4_usd_hr || 0)) + ' NAT/IPv4');
+    UI.setHtml(el.ovRecon, [
+      ['Provisioned instance', recon.provisioned_instance_usd_hr],
+      ['NAT gateway uptime', recon.nat_uptime_usd_hr],
+      ['Public IPv4', recon.public_ipv4_usd_hr],
+      ['Idle host', recon.idle_host_usd_hr],
+      ['Total host', recon.total_host_usd_hr]
+    ].map(([k, v]) => `<div class="recon-row"><span>${k}</span><span class="num">${UI.usdHr(v)}/hr</span></div>`).join(''));
 
-    const top = sum.slices[0];
+    const top = slices.find(g => g.scope === 'workload') || slices[0];
     if (top) {
-      const domCat = UI.CAT_KEYS.slice().sort((a, b) => top.cat[b] - top.cat[a])[0];
-      UI.setText($('kpi-top-slice'), UI.shortSlice(top.slice));
-      UI.setText($('kpi-top-share'), UI.pct(top.usdHr, t.usdHr) + ' of burn');
-      UI.setText($('kpi-top-val'), UI.usdHr(top.usdHr) + '/hr');
+      const cat = catOf(top.categories);
+      const domCat = UI.CAT_KEYS.slice().sort((a, b) => cat[b] - cat[a])[0];
+      UI.setText($('kpi-top-slice'), top.slice_name);
+      UI.setText($('kpi-top-share'), UI.pct(top.direct_usd_hr, work.direct_usd_hr) + ' of workload');
+      UI.setText($('kpi-top-val'), UI.usdHr(top.direct_usd_hr) + '/hr');
       UI.setText($('kpi-top-cat'), `Driven by ${UI.CAT_LABEL[domCat]}`);
     } else {
       UI.setText($('kpi-top-slice'), '—');
       UI.setText($('kpi-top-share'), '0%');
     }
 
-    UI.setText($('kpi-co2'), t.gco2Hr.toFixed(1) + ' gCO₂/hr');
-    UI.setText($('kpi-water'), t.waterHr.toFixed(2) + ' L/hr water');
-    UI.setText($('kpi-pids'), `${(S.procs || []).length} PIDs`);
+    UI.setText($('kpi-co2'), Number(env.gco2eq_hr || 0).toFixed(1) + ' gCO₂/hr');
+    UI.setText($('kpi-water'), Number(env.water_liters_hr || 0).toFixed(2) + ' L/hr water');
+    UI.setText($('kpi-pids'), `${(snap.processes || []).length} processes`);
 
-    // Streaming timeline
-    UI.drawTimeline(el.canvas, S.history || [], { hoverIdx, height: 168 });
+    const history = (S.view_state && S.view_state.history) || [];
+    UI.drawTimeline(el.canvas, history, { hoverIdx, height: 168 });
 
-    // Donut + category bars
-    const catItems = UI.CAT_KEYS.map(k => ({ key: k, label: UI.CAT_LABEL[k], value: t.cat[k], color: UI.CAT_COL[k] }));
-    UI.setHtml(el.ovDonut, UI.donutSvg(catItems, t.usdHr, UI.usdHr(t.usdHr), '/hr'));
+    const cat = catOf(work);
+    const catItems = UI.CAT_KEYS.map(k => ({ key: k, label: UI.CAT_LABEL[k], value: cat[k], color: UI.CAT_COL[k] }));
+    UI.setHtml(el.ovDonut, UI.donutSvg(catItems, work.direct_usd_hr, UI.usdHr(work.direct_usd_hr), '/hr'));
     UI.setHtml(el.ovCats, catItems.map(it => {
-      const w = t.usdHr > 0 ? (it.value / t.usdHr) * 100 : 0;
+      const w = work.direct_usd_hr > 0 ? (it.value / work.direct_usd_hr) * 100 : 0;
       return `<div class="bar-row">
         <div class="bar-meta"><span><span class="swatch" style="background:var(${it.color});margin-right:6px"></span>${it.label}</span><span class="num">${UI.usdHr(it.value)} <span class="muted">(${w.toFixed(0)}%)</span></span></div>
         <div class="bar-track"><div class="bar-fill" style="width:${w.toFixed(1)}%;background:var(${it.color})"></div></div>
       </div>`;
     }).join(''));
 
-    // AWS Services breakdown
-    const maxSvc = Math.max(1e-9, ...(sum.services || []).map(x => x.usdHr));
-    UI.setHtml(el.ovSvcs, (sum.services || []).map(sv => {
-      const col = UI.SVC_COL[sv.name] || '--cat-1';
-      const w = sv.usdHr > 0 ? (sv.usdHr / maxSvc) * 100 : 0;
+    const services = snap.service_breakdown || [];
+    const maxSvc = Math.max(1e-9, ...services.map(x => x.usd_hr));
+    UI.setHtml(el.ovSvcs, services.map(sv => {
+      const col = UI.SVC_COL[sv.aws_service] || '--cat-1';
+      const w = sv.usd_hr > 0 ? (sv.usd_hr / maxSvc) * 100 : 0;
       return `<div class="bar-row">
-        <div class="bar-meta"><span>${UI.svcTagHtml(sv.name)}</span><span class="num">${sv.usdHr > 0 ? `${UI.usdHr(sv.usdHr)}/hr · ${UI.usdMo(sv.usdMo)}/mo` : '$0.0000 (internal)'}</span></div>
+        <div class="bar-meta"><span>${UI.svcTagHtml(sv.aws_service)}</span><span class="num">${sv.usd_hr > 0 ? `${UI.usdHr(sv.usd_hr)}/hr · ${UI.usdMo(sv.projected_monthly_usd)}/mo` : '$0.0000 (internal)'}</span></div>
         <div class="bar-track"><div class="bar-fill" style="width:${w.toFixed(1)}%;background:var(${col})"></div></div>
       </div>`;
     }).join(''));
 
-    // Keyed top cost slices table
+    const label = costLabel();
+    UI.setText(el.ovCostHead, label);
+    const totalCost = slices.reduce((a, g) => a + rateOf(g), 0);
     const seen = new Set();
-    const ovs = S.overrides || {};
-    for (const g of sum.slices) {
-      seen.add(g.slice);
-      let tr = sliceRowMap.get(g.slice);
-      if (!tr) { tr = makeSliceRow(g.slice); sliceRowMap.set(g.slice, tr); }
-      UI.setText(tr.querySelector('[data-role="hr"]'), UI.usdHr(g.usdHr) + '/hr');
-      UI.setText(tr.querySelector('[data-role="mo"]'), UI.usdMo(g.usdMo) + '/mo');
-      UI.setWidth(tr.querySelector('[data-bar-fill]'), t.usdHr > 0 ? (g.usdHr / t.usdHr) * 100 : 0);
-      const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(g.cat[k])}/hr`).join(' · ');
+    for (const g of slices) {
+      const key = g.cgroup_path || g.cgroup_id;
+      seen.add(key);
+      let tr = sliceRowMap.get(key);
+      if (!tr) { tr = makeSliceRow(g); sliceRowMap.set(key, tr); }
+      tr.className = g.scope === 'system' ? 'scope-system' : '';
+      UI.setText(tr.querySelector('[data-role="hr"]'), UI.usdHr(rateOf(g)) + '/hr');
+      UI.setText(tr.querySelector('[data-role="mo"]'), UI.usdMo(g.projected_monthly_usd) + '/mo');
+      UI.setWidth(tr.querySelector('[data-bar-fill]'), totalCost > 0 ? (rateOf(g) / totalCost) * 100 : 0);
+      const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(catOf(g.categories)[k])}/hr`).join(' · ');
       const barWrap = tr.querySelector('[data-role="bar"]');
       if (barWrap) barWrap.setAttribute('title', split);
       const tagCell = tr.querySelector('[data-role="tag"]');
-      const tags = [];
-      if (g.anomalies.length) tags.push(`<span class="chip chip-warn"><span class="warn-dot"></span>${UI.esc(g.anomalies[0].title)}</span>`);
-      const ovTxt = UI.overrideLabel(ovs[g.slice]);
-      if (ovTxt) tags.push(`<span class="chip">${UI.esc(ovTxt)}</span>`);
+      const tags = [UI.scopeChip(g.scope)];
+      const gw = warnings.find(w => w.severity !== 'info' && w.slice && (w.slice === g.cgroup_path || w.slice.endsWith('/' + g.slice_name)));
+      if (gw) tags.push(`<span class="chip chip-warn"><span class="warn-dot"></span>${UI.esc(gw.code)}</span>`);
+      if (g.active_policy && g.active_policy.label) tags.push(`<span class="chip">${UI.esc(g.active_policy.label)}</span>`);
       UI.setHtml(tagCell, tags.join(' '));
+      const action = tr.querySelector('[data-role="action"]');
+      if (action) {
+        if (g.remediable) {
+          UI.setHtml(action, `<button class="rem rem-xs" data-remediate="${UI.esc(key)}" aria-label="Remediate ${UI.esc(g.slice_name)}">${UI.icon('zap', 'ic-sm')} Remediate</button>`);
+        } else {
+          UI.setHtml(action, `<span class="chip protected-chip" title="Denylisted system slice (target_protected)">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
+        }
+      }
       el.ovSlices.appendChild(tr);
     }
     for (const [k, tr] of sliceRowMap.entries()) {
       if (!seen.has(k)) { tr.remove(); sliceRowMap.delete(k); }
     }
+
+    const units = (hb && hb.pricing_meta && hb.pricing_meta.unit_rates) || {};
+    UI.setText(el.ovRatesLabel, hb && hb.is_placeholder ? 'Rates used (mock)' : 'Rates used');
+    UI.setHtml(el.ovRates, Object.entries(units).map(([k, v]) =>
+      `<tr><td><code>${UI.esc(k)}</code></td><td class="num">${typeof v === 'number' ? v.toFixed(4) : UI.esc(v)}</td></tr>`
+    ).join('') || '<tr><td colspan="2" class="muted">No pricing metadata.</td></tr>');
   }
 
-  function patchProcesses() {
-    const procs = S.procs || [];
-    const recByPid = new Map((S.recs || []).map(r => [r.pid, r]));
-    const intervalNs = (S.intervalMs || 2000) * 1e6;
+  function patchProcesses(snap) {
+    const procs = snap.processes || [];
     const q = searchQuery.trim().toLowerCase();
 
-    const rows = procs.map(p => {
-      const r = recByPid.get(p.pid);
-      const d = p.disk.reduce((a, x) => ({ r: a.r + x.read_bytes, w: a.w + x.write_bytes, ro: a.ro + x.read_ops, wo: a.wo + x.write_ops }), { r: 0, w: 0, ro: 0, wo: 0 });
-      const n = p.net.reduce((a, x) => ({ tx: a.tx + x.tx_bytes, rx: a.rx + x.rx_bytes }), { tx: 0, rx: 0 });
-      const svcs = [...new Set([...p.disk.map(x => x.service), ...p.net.map(x => x.service)])];
-      return {
-        p, d, n, svcs,
-        usd: r ? r.usdPerHr : 0,
-        cpuPct: (p.cpu_ns / intervalNs) * 100
-      };
-    }).filter(x => {
+    const rows = procs.filter(p => {
       if (!q) return true;
-      return x.p.slice.toLowerCase().includes(q) || x.p.comm.toLowerCase().includes(q) ||
-        String(x.p.pid).includes(q) || x.svcs.some(s => s.toLowerCase().includes(q));
-    });
-
-    rows.sort((a, b) => {
-      const av = sortKey === 'pid' ? a.p.pid : sortKey === 'cpu' ? a.cpuPct : sortKey === 'rss' ? a.p.rss_bytes : a.usd;
-      const bv = sortKey === 'pid' ? b.p.pid : sortKey === 'cpu' ? b.cpuPct : sortKey === 'rss' ? b.p.rss_bytes : b.usd;
+      return String(p.cgroup_path || '').toLowerCase().includes(q) ||
+        String(p.comm || '').toLowerCase().includes(q) ||
+        String(p.tgid).includes(q) ||
+        String(p.process_key || '').toLowerCase().includes(q) ||
+        String(p.primary_aws_service || '').toLowerCase().includes(q) ||
+        String(p.scope || '').toLowerCase().includes(q);
+    }).sort((a, b) => {
+      let av, bv;
+      if (sortKey === 'pid') { av = a.process_key; bv = b.process_key; return av < bv ? sortDir : av > bv ? -sortDir : 0; }
+      if (sortKey === 'cpu') { av = a.cpu_pct; bv = b.cpu_pct; }
+      else if (sortKey === 'rss') { av = a.rss_bytes; bv = b.rss_bytes; }
+      else { av = rateOf(a); bv = rateOf(b); }
       return (av - bv) * sortDir;
     });
 
     UI.setText(el.prCount, `${rows.length} / ${procs.length} PIDs`);
-    UI.setText(el.prTs, UI.clock(S.ts));
+    UI.setText(el.prTs, UI.clock(snap.timestamp_ms));
+    UI.setText(el.prCostHead, costLabel());
 
-    el.prBody.innerHTML = rows.map(x => `<tr>
-      <td><b>${UI.esc(UI.shortSlice(x.p.slice))}</b></td>
-      <td class="num">${x.p.pid}</td>
-      <td><b>${UI.esc(x.p.comm)}</b></td>
-      <td class="num row-value">${UI.usdHr(x.usd)}</td>
-      <td class="num">${x.cpuPct.toFixed(1)}% <span class="muted">(${x.p.cpu_ns.toLocaleString()})</span></td>
-      <td class="num">${UI.fb(x.p.rss_bytes)}</td>
-      <td class="num">${UI.fb(x.d.r)} / ${UI.fb(x.d.w)} <span class="muted">(${x.d.ro}/${x.d.wo})</span></td>
-      <td class="num">${UI.fb(x.n.tx)} / ${UI.fb(x.n.rx)}</td>
-      <td>${x.svcs.map(UI.svcTagHtml).join('')}</td>
-    </tr>`).join('') || '<tr><td colspan="9" class="muted">No matching processes.</td></tr>';
+    el.prBody.innerHTML = rows.map(p => {
+      const cat = catOf(p.categories);
+      const sys = p.scope === 'system';
+      return `<tr data-process-key="${UI.esc(p.process_key)}" data-cgroup-id="${UI.esc(p.cgroup_id)}" class="${sys ? 'scope-system' : ''}${selectedProcessKey === p.process_key ? ' selected' : ''}">
+        <td><b>${UI.esc(p.cgroup_path ? p.cgroup_path.split('/').pop() : '—')}</b>${UI.scopeChip(p.scope)}</td>
+        <td class="num" title="${UI.esc(p.process_key)}">${UI.esc(p.tgid)}</td>
+        <td><b>${UI.esc(p.comm)}</b>${p.exited ? ' <span class="chip exited-badge">Exited</span>' : ''}</td>
+        <td class="num row-value">${UI.usdHr(rateOf(p))}</td>
+        <td class="num">${p.cpu_pct.toFixed(1)}% <span class="muted">(${Number(p.cpu_delta_ns || 0).toLocaleString()})</span></td>
+        <td class="num">${UI.fb(p.rss_bytes)}</td>
+        <td class="num">${UI.fb(p.disk_read_bytes)} / ${UI.fb(p.disk_write_bytes)} <span class="muted">(${p.disk_iops || 0} ops)</span></td>
+        <td class="num">${UI.fb(p.net_tx_bytes)} / ${UI.fb(p.net_rx_bytes)}</td>
+        <td>${p.primary_aws_service ? UI.svcTagHtml(p.primary_aws_service) : '<span class="muted">internal</span>'}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="9" class="muted">No matching processes.</td></tr>';
   }
 
-  function patchCarbon(sum) {
-    const t = sum.totals, e = S.energy || {};
-    UI.setText(el.cbCo2, t.gco2Hr.toFixed(1) + ' gCO₂eq/hr');
-    UI.setText(el.cbCo2Mo, ((t.gco2Hr * 730) / 1000).toFixed(2) + ' kgCO₂eq/mo');
-    UI.setText(el.cbWater, t.waterHr.toFixed(2) + ' L/hr');
-    UI.setText(el.cbWaterMo, (t.waterHr * 730).toFixed(1) + ' L/mo');
-    UI.setText(el.cbGrid, `${e.gco2Kwh || 0} gCO₂eq/kWh`);
-    UI.setText(el.cbPue, `PUE ${e.pue || 0} · WUE ${e.wue || 0}`);
-    UI.setText(el.cbWatts, `Pmin ${e.pMinW || 0} W · Pmax ${e.pMaxW || 0} W`);
+  function patchCarbon(snap) {
+    const env = (snap.totals && snap.totals.environmental) || {};
+    const slices = (snap.slices || []).slice().sort((a, b) => (b.environmental?.gco2eq_hr || 0) - (a.environmental?.gco2eq_hr || 0));
+    UI.setText(el.cbCo2, Number(env.gco2eq_hr || 0).toFixed(1) + ' gCO₂eq/hr');
+    UI.setText(el.cbCo2Mo, ((Number(env.gco2eq_hr || 0) * 730) / 1000).toFixed(2) + ' kgCO₂eq/mo');
+    UI.setText(el.cbWater, Number(env.water_liters_hr || 0).toFixed(2) + ' L/hr');
+    UI.setText(el.cbWaterMo, (Number(env.water_liters_hr || 0) * 730).toFixed(1) + ' L/mo');
+    UI.setText(el.cbGrid, `${Number(env.grid_intensity_gco2_kwh || 0)} gCO₂eq/kWh`);
+    UI.setText(el.cbSrc, `${env.source_label || 'Mock'}${env.is_placeholder ? ' · placeholder' : ''}`);
+    UI.setText(el.cbPue, `PUE ${env.pue || 0} · WUE ${env.wue_l_kwh || 0}`);
+    UI.setText(el.cbWatts, `Pmin ${env.p_min_w || 0} W · Pmax ${env.p_max_w || 0} W`);
 
-    const slices = sum.slices.slice().sort((a, b) => b.gco2 - a.gco2);
-    const maxC = Math.max(1e-9, ...slices.map(x => x.gco2));
-    el.cbBody.innerHTML = slices.map(g => `<tr>
-      <td><b>${UI.esc(UI.shortSlice(g.slice))}</b></td>
-      <td class="num row-value">${g.gco2.toFixed(2)} gCO₂eq/hr</td>
-      <td class="num">${g.water.toFixed(3)} L/hr</td>
-      <td style="min-width:140px"><div class="bar-track"><div class="bar-fill" style="width:${(g.gco2 / maxC * 100).toFixed(1)}%"></div></div></td>
-    </tr>`).join('');
+    const maxC = Math.max(1e-9, ...slices.map(x => x.environmental?.gco2eq_hr || 0));
+    el.cbBody.innerHTML = slices.map(g => `<tr class="${g.scope === 'system' ? 'scope-system' : ''}">
+      <td><b>${UI.esc(g.slice_name)}</b>${UI.scopeChip(g.scope)}</td>
+      <td class="num row-value">${Number(g.environmental?.gco2eq_hr || 0).toFixed(2)} gCO₂eq/hr</td>
+      <td class="num">${Number(g.environmental?.water_liters_hr || 0).toFixed(3)} L/hr</td>
+      <td style="min-width:140px"><div class="bar-track"><div class="bar-fill" style="width:${((g.environmental?.gco2eq_hr || 0) / maxC * 100).toFixed(1)}%"></div></div></td>
+    </tr>`).join('') || '<tr><td colspan="4" class="muted">No slices.</td></tr>';
   }
 
-  function patchRemediation(sum) {
-    const ovs = S.overrides || {};
-    const prot = new Set(S.protectedSlices || []);
-    const hasOv = Object.keys(ovs).length > 0 || S.demoSpike;
-    UI.setHidden(el.rmReset, !(S.isMock && hasOv));
+  function statusChip(status) {
+    return `<span class="chip status-chip status-${UI.esc(status)}">${UI.esc(status)}</span>`;
+  }
 
-    const slices = (sum && sum.slices) || [];
+  function patchRemediation(snap) {
+    const vs = S.view_state || {};
+    const hasOv = Object.keys(vs.overrides || {}).length > 0 || vs.demo_spike;
+    UI.setHidden(el.rmReset, !(S.is_mock && hasOv));
+
+    const slices = snap.slices || [];
     el.rmSlices.innerHTML = slices.map(g => {
-      const base = g.slice.split('/').pop();
-      const isProt = prot.has(base);
-      const ovTxt = UI.overrideLabel(ovs[g.slice]);
-      const policy = isProt ? `<span class="chip">${UI.icon('lock', 'ic-sm')} Protected</span>`
-        : ovTxt ? `<span class="chip">${UI.esc(ovTxt)}</span>`
+      const key = g.cgroup_path || g.cgroup_id;
+      const policy = !g.remediable ? `<span class="chip protected-chip" title="Denylisted system slice (target_protected)">${UI.icon('lock', 'ic-sm')} Protected</span>`
+        : g.active_policy && g.active_policy.label ? `<span class="chip">${UI.esc(g.active_policy.label)}</span>`
         : '<span class="chip muted">Unrestricted</span>';
-      return `<tr>
-        <td><b>${UI.esc(UI.shortSlice(g.slice))}</b></td>
-        <td class="num"><span class="row-value">${UI.usdHr(g.usdHr)}/hr</span> <span class="muted">(${UI.usdMo(g.usdMo)}/mo)</span></td>
+      const action = g.remediable
+        ? `<button class="rem rem-xs" data-remediate="${UI.esc(key)}">${UI.icon('zap', 'ic-sm')} Remediate…</button>`
+        : `<span class="chip protected-chip" title="Denylisted system slice (target_protected)">${UI.icon('lock', 'ic-sm')} Protected</span>`;
+      return `<tr class="${g.scope === 'system' ? 'scope-system' : ''}">
+        <td><b>${UI.esc(g.slice_name)}</b>${UI.scopeChip(g.scope)}</td>
+        <td class="num"><span class="row-value">${UI.usdHr(g.direct_usd_hr)}/hr</span> <span class="muted">(${UI.usdMo(g.projected_monthly_usd)}/mo)</span></td>
         <td>${policy}</td>
-        <td class="cell-action"><button class="rem rem-xs" data-remediate="${UI.esc(g.slice)}">${UI.icon('zap', 'ic-sm')} Remediate…</button></td>
+        <td class="cell-action">${action}</td>
       </tr>`;
     }).join('') || '<tr><td colspan="4" class="muted">No active slices.</td></tr>';
 
-    el.rmLog.innerHTML = (S.log || []).map(l =>
-      `<tr><td class="num muted">${UI.esc(l.t)}</td><td class="k-${UI.esc(l.kind)}">${UI.esc(l.kind)}</td><td>${UI.esc(l.text)}</td></tr>`
-    ).join('') || '<tr><td colspan="3" class="muted">No events recorded yet.</td></tr>';
+    const events = S.remediation_events || [];
+    el.rmLog.innerHTML = events.map(ev => {
+      const detail = ev.rejection_reason
+        ? UI.esc(ev.rejection_reason)
+        : ev.status === 'timeout' ? `No RemediationAck within ${ev.timeout_ms} ms`
+        : ev.status === 'not_yet_implemented' ? 'Engine action not implemented in this prototype'
+        : '';
+      return `<tr>
+        <td class="num">${UI.esc(ev.id)}</td>
+        <td>${UI.esc(ev.action)}</td>
+        <td>${statusChip(ev.status)}</td>
+        <td class="num muted">${UI.esc(ev.target_cgroup_path || '—')}${ev.target_tgid != null ? ` · tgid ${UI.esc(ev.target_tgid)}` : ''}</td>
+        <td class="num">${ev.kernel_file ? `<code>${UI.esc(ev.kernel_file)}</code>${ev.applied_value ? ` = ${UI.esc(ev.applied_value)}` : ''}` : '—'}</td>
+        <td class="num">${ev.latency_ms == null ? '—' : ev.latency_ms.toFixed(1) + ' ms'}</td>
+        <td>${detail || '<span class="muted">—</span>'}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="7" class="muted">No remediation events yet.</td></tr>';
   }
 
   function patch() {
     if (!S) return;
     const t0 = UI.nowMs();
-    const prof = S.profile;
-    const sum = S.summary;
+    const hb = S.host_banner;
+    const snap = S.cost_snapshot;
+    const conn = (snap && snap.connection) || { state: S.connected ? 'connected' : 'disconnected' };
+    const warnings = (snap && snap.warnings) || [];
+    const warnOnly = warnings.filter(w => w.severity !== 'info');
 
-    UI.setText(el.host, prof ? `${prof.type} · ${prof.region} (${prof.az}) · ${S.rate ? UI.usdHr(S.rate.usdHr) + '/hr' : ''}` : 'Awaiting host handshake…');
-    UI.setHidden(el.offline, S.connected);
+    UI.setText(el.host, hb ? `${hb.instance_type} · ${hb.region} (${hb.availability_zone}) · ${hb.instance_life_cycle}` : 'Awaiting host handshake…');
+    const pm = (hb && hb.pricing_meta) || {};
+    UI.setText(el.pricing, pm.pricing_basis
+      ? `${pm.pricing_basis} · snapshot ${pm.price_snapshot_date} · ${pm.price_snapshot_region}${hb.is_placeholder ? ' · mock' : ''}`
+      : 'Pricing provenance pending…');
+    UI.setHidden(el.offline, conn.state === 'connected');
+    UI.setText(el.offlineTitle, conn.state === 'reconnecting' ? 'Daemon reconnecting.' : 'Daemon disconnected.');
 
-    const anoms = (sum && sum.anomalies) || [];
-    const dotCls = 'dot ' + (!S.connected ? 'dot-off' : (anoms.length ? 'dot-warn' : 'dot-live'));
+    const dotCls = 'dot ' + (conn.state === 'disconnected' ? 'dot-off' : (warnOnly.length || conn.state === 'reconnecting' ? 'dot-warn' : 'dot-live'));
     if (el.dot.className !== dotCls) el.dot.className = dotCls;
-    UI.setText(el.statusTxt, !S.connected ? 'Disconnected' : paused ? 'Paused' : anoms.length ? `${anoms.length} Alert${anoms.length > 1 ? 's' : ''}` : 'Live');
+    UI.setText(el.statusTxt, conn.state === 'reconnecting'
+      ? `Reconnecting${conn.retry_in_ms ? ' ' + Math.ceil(conn.retry_in_ms / 1000) + 's' : ''}`
+      : conn.state === 'disconnected' ? 'Disconnected' : paused ? 'Paused' : warnOnly.length ? `${warnOnly.length} Warning${warnOnly.length > 1 ? 's' : ''}` : 'Live');
 
-    UI.setHidden(el.badgeAnom, !anoms.length);
-    if (anoms.length) {
-      UI.setText(el.badgeAnom, String(anoms.length));
+    const health = [];
+    if (conn.dropped_frames) health.push(`${conn.dropped_frames} dropped`);
+    if (conn.malformed_lines) health.push(`${conn.malformed_lines} malformed`);
+    if (conn.seq_gaps) health.push(`${conn.seq_gaps} seq gaps`);
+    UI.setHidden(el.health, !health.length);
+    UI.setText(el.health, health.join(' · '));
+    UI.setHidden(el.warn, !warnings.length);
+    if (warnings.length) UI.setText(el.warnN, String(warnings.length));
+
+    UI.setHidden(el.badgeAnom, !warnings.length);
+    if (warnings.length) {
+      UI.setText(el.badgeAnom, String(warnings.length));
       el.badgeAnom.className = 'tab-badge tab-badge-warn';
     } else {
       el.badgeAnom.className = 'tab-badge';
     }
-    const nProc = (S.procs || []).length;
+    const nProc = (snap && snap.processes ? snap.processes.length : 0);
     UI.setHidden(el.badgeProcs, !nProc);
     if (nProc) UI.setText(el.badgeProcs, String(nProc));
-    const nSlice = (sum && sum.slices ? sum.slices.length : 0);
+    const nSlice = (snap && snap.slices ? snap.slices.length : 0);
     UI.setHidden(el.badgeRemed, !nSlice);
     if (nSlice) UI.setText(el.badgeRemed, String(nSlice));
 
-    UI.setHidden(el.demoWrap, !S.isMock);
-    if (S.isMock) {
+    UI.setHidden(el.demoWrap, !S.is_mock);
+    if (S.is_mock) {
+      const vs = S.view_state || {};
       UI.setHidden(el.demoPop, !demoOpen);
       el.demoBtn.setAttribute('aria-expanded', String(demoOpen));
-      el.demoSpike.className = S.demoSpike ? 'active-toggle' : '';
-      UI.setText(el.spikeLbl, S.demoSpike ? 'Stop Cross-AZ Spike' : 'Inject Cross-AZ Spike');
+      el.demoSpike.className = vs.demo_spike ? 'active-toggle' : '';
+      UI.setText(el.spikeLbl, vs.demo_spike ? 'Stop Cross-AZ Spike' : 'Inject Cross-AZ Spike');
       UI.setText(el.connLbl, S.connected ? 'Simulate Disconnect' : 'Reconnect Daemon');
     }
 
-    if (sum) {
-      if (activeTab === 'overview') patchOverview(sum);
-      else if (activeTab === 'processes') patchProcesses();
-      else if (activeTab === 'carbon') patchCarbon(sum);
-      else if (activeTab === 'remediation') patchRemediation(sum);
-    } else if (activeTab === 'remediation') {
-      patchRemediation(null);
+    if (snap) {
+      if (activeTab === 'overview') patchOverview(snap, hb);
+      else if (activeTab === 'processes') patchProcesses(snap);
+      else if (activeTab === 'carbon') patchCarbon(snap);
+      else if (activeTab === 'remediation') patchRemediation(snap);
     }
 
     const dt = UI.nowMs() - t0;
     UI.setText(el.overhead, `Patch ${dt.toFixed(2)} ms · ${UI.fmtBytes(S.ipcBytes || 0)} IPC`);
   }
 
-  UI.bindChartHover(el.canvas, el.tip, () => (S && S.history) || [], idx => {
+  UI.bindChartHover(el.canvas, el.tip, () => ((S && S.view_state && S.view_state.history) || []), idx => {
     hoverIdx = idx;
-    if (S && activeTab === 'overview') UI.drawTimeline(el.canvas, S.history || [], { hoverIdx, height: 168 });
+    if (S && activeTab === 'overview') UI.drawTimeline(el.canvas, (S.view_state && S.view_state.history) || [], { hoverIdx, height: 168 });
   });
 
   if (el.prSearch) {
     el.prSearch.addEventListener('input', e => {
       searchQuery = e.target.value || '';
-      if (S && activeTab === 'processes') patchProcesses();
+      if (S && activeTab === 'processes') patchProcesses(S.cost_snapshot || {});
     });
   }
 
@@ -561,14 +672,34 @@
     const jumpEl = t.closest('[data-jump]');
     const remEl = t.closest('[data-remediate]');
     const sortEl = t.closest('[data-sort]');
+    const modeEl = t.closest('[data-cost-mode]');
+    const procEl = t.closest('[data-process-key]');
 
     if (tabEl) setTab(tabEl.dataset.tab);
     else if (jumpEl) setTab(jumpEl.dataset.jump);
     else if (remEl) vscode.postMessage({ type: 'remediate', slice: remEl.dataset.remediate });
-    else if (sortEl) {
+    else if (modeEl) {
+      costMode = modeEl.dataset.costMode === 'amortized' ? 'amortized' : 'direct';
+      for (const id of ['ov-mode-direct', 'ov-mode-amortized', 'pr-mode-direct', 'pr-mode-amortized']) {
+        const b = $(id);
+        if (b) {
+          const on = b.dataset.costMode === costMode;
+          b.className = 'toggle-btn' + (on ? ' active' : '');
+          b.setAttribute('aria-pressed', String(on));
+        }
+      }
+      if (S) patch();
+    } else if (sortEl) {
       const k = sortEl.dataset.sort;
       if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = -1; }
-      if (S && activeTab === 'processes') patchProcesses();
+      if (S && activeTab === 'processes') patchProcesses(S.cost_snapshot || {});
+    } else if (procEl) {
+      selectedProcessKey = selectedProcessKey === procEl.dataset.processKey ? null : procEl.dataset.processKey;
+      if (S && activeTab === 'processes') patchProcesses(S.cost_snapshot || {});
+    } else if (t.closest('#db-export')) {
+      vscode.postMessage({ type: 'export_focus' });
+    } else if (t.closest('#db-warn')) {
+      setTab('overview');
     } else if (t.closest('#db-pause')) {
       paused = !paused;
       el.pause.innerHTML = UI.icon(paused ? 'play' : 'pause', 'ic-sm') + ` <span id="db-pause-lbl">${paused ? 'Resume' : 'Pause'}</span>`;
@@ -580,7 +711,7 @@
       UI.setHidden(el.demoPop, !demoOpen);
       el.demoBtn.setAttribute('aria-expanded', String(demoOpen));
     } else if (t.closest('#db-demo-spike')) {
-      vscode.postMessage({ type: 'demoSpike', on: !(S && S.demoSpike) });
+      vscode.postMessage({ type: 'demoSpike', on: !(S && S.view_state && S.view_state.demo_spike) });
       demoOpen = false; UI.setHidden(el.demoPop, true);
     } else if (t.closest('#db-demo-reset') || t.closest('#rm-reset')) {
       vscode.postMessage({ type: 'demoReset' });
@@ -595,6 +726,7 @@
     const msg = e.data;
     if (!msg) return;
     if (msg.type === 'switchTab' && msg.tab) { setTab(msg.tab); return; }
+    if (!UI.checkSchema(msg)) return;
     S = msg;
     if (!paused) patch();
   });

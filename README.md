@@ -9,7 +9,7 @@ Zero-build, zero-dependency FinOps & GreenOps frontend for VS Code. Plain JavaSc
 4. Open the **Varangian Cost Pulse** tab in the bottom Panel (alongside Terminal/Output) for a live horizontal cost timeline and anomaly ticker.
 5. Open `demo/example.tf`: lines with `# @varangian <slice>` show live `$/hr`, `$/mo`, and `gCO₂e/hr`, CodeLens actions, rich Hover cost breakdowns, and native Problems diagnostics on cost anomalies.
 6. Click the Status Bar item or run **Varangian: Open FinOps Studio** for the full 4-tab dashboard (`Cost Overview`, `Live Processes`, `Carbon & Water`, `Remediation & Audit`).
-7. Click ⚡ on any slice to remediate (`ThrottleCpu`, `ThrottleMemory`, or `KillCgroup`) and watch live mock spend drop. Try `ssh.service` to see the allowlist reject it.
+7. Click ⚡ on any remediable workload slice to remediate (`ThrottleCpu`, `ThrottleMemory`, `ThrottleIo`, or `KillCgroup`) and watch live mock spend drop. Protected system slices (`root`, `ssh.service`, `sshd.service`, `varangian.service`) are denylisted and reject with `target_protected`.
 8. Use the collapsible **Mock Demo** menu (or Command Palette `Varangian Mock: Toggle Cross-AZ Spike` / `Reset Remediations`) during demos.
 
 ## The three mocks
@@ -22,7 +22,7 @@ Zero-build, zero-dependency FinOps & GreenOps frontend for VS Code. Plain JavaSc
 Regenerate with `npm run fixtures`. Headless checks: `npm test` (data layer + anomaly & mock mutation checks) and `npm run test:ui` (all 3 Webviews + per-tick render latency & IPC payload byte metrics).
 
 ## Going live
-Replace `MockTransport` in `src/transport.js` with an `ssh2` (or future Protobuf) wrapper exposing the same `connect()`, `send()`, `disconnect()` and `'message'` interface (omit `isMock = true` so mock demo controls hide automatically), and swap `mockFetch` in `src/prices.js` for real HTTPS (filtering the regional EC2 offer file).
+Replace `MockTransport` in `src/transport.js` with an `ssh2` (or future Protobuf) wrapper exposing the same `connect()`, `send()`, `disconnect()` and `'message'` interface (omit `isMock = true` so mock demo controls hide automatically), and swap `mockFetch` in `src/prices.js` for real HTTPS (filtering the regional EC2 offer file). Replace `src/mock-contract.js` with the Extension Host engine that emits the same v1.0 `host_banner`, `cost_snapshot`, and `remediation_event` shapes documented in `docs/FRONTEND-OUTPUT-CONTRACT.md`.
 
 ## Assumptions to confirm
 - 9:1 split means 90% of instance price to vCPU, 10% to memory.

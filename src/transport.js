@@ -94,7 +94,7 @@ class MockTransport extends EventEmitter {
     }
   }
 
-  // Mock daemon: allowlist check, apply live mock override, then ack matching request id.
+  // Mock daemon: protected-slice guard, apply live mock override, then ack matching request id.
   send(req) {
     if (!this.open) return;
     const t0 = Date.now();
