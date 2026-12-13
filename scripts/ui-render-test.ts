@@ -1,33 +1,114 @@
 // Headless verification & overhead benchmark for all 3 Webviews (Dashboard, Sidebar, Bottom Panel).
 // Runs compiled media/ui-core.js + each view script against a minimal zero-dep DOM stub with real fixtures.
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
-const assert = require('assert');
-const { performance } = require('perf_hooks');
-const { MockTransport } = require('../out/src/transport');
-const { loadRates } = require('../out/src/prices');
-const { estimate, summarize } = require('../out/src/estimator');
-const { buildViewPayloads } = require('../out/src/mock-contract');
-const cfg = require('../out/src/config');
+import assert = require('assert');
+import * as fs from 'fs';
+import * as path from 'path';
+import * as vm from 'vm';
+import { performance } from 'perf_hooks';
+import { MockTransport } from '../src/transport';
+import type { DaemonMessage } from '../src/transport';
+import { loadRates } from '../src/prices';
+import { estimate, summarize } from '../src/estimator';
+import type { HostProfile, TelemetryBatch } from '../src/estimator';
+import { buildViewPayloads } from '../src/mock-contract';
+import type { ContractState } from '../src/mock-contract';
+import cfg = require('../src/config');
 
-function createMiniDom() {
-  const byId = new Map();
+type StyleValue = string | ((p: string, v: string) => void);
+type MiniListener = (ev: unknown) => void;
+
+interface CanvasStub {
+  save(): void;
+  restore(): void;
+  scale(): void;
+  clearRect(): void;
+  beginPath(): void;
+  moveTo(): void;
+  lineTo(): void;
+  closePath(): void;
+  stroke(): void;
+  fill(): void;
+  fillRect(): void;
+  fillText(): void;
+  setLineDash(): void;
+}
+
+interface MiniElement {
+  tagName: string;
+  attrs: Record<string, string>;
+  dataset: Record<string, string>;
+  style: Record<string, StyleValue>;
+  children: MiniElement[];
+  parentNode: MiniElement | null;
+  hidden: boolean;
+  className: string;
+  value: string;
+  listeners: Record<string, MiniListener[]>;
+  clientWidth: number;
+  clientHeight: number;
+  width: number;
+  height: number;
+  textContent: string;
+  innerHTML: string;
+  setAttribute(k: string, v: unknown): void;
+  getAttribute(k: string): string | null;
+  appendChild(child: MiniElement): MiniElement;
+  remove(): void;
+  addEventListener(t: string, f: MiniListener): void;
+  closest(sel: string): MiniElement | null;
+  querySelector(sel: string): MiniElement | null;
+  focus(): void;
+  getContext(kind: string): CanvasStub | null;
+}
+
+interface MiniElementInternal extends MiniElement {
+  _text: string;
+  _html: string;
+}
+
+interface MiniDocument {
+  documentElement: MiniElement;
+  getElementById(id: string): MiniElement | null;
+  createElement(tag: string): MiniElement;
+  addEventListener(t: string, f: MiniListener): void;
+}
+
+interface MiniWindow {
+  devicePixelRatio: number;
+  addEventListener(t: string, f: MiniListener): void;
+  document?: MiniDocument;
+}
+
+interface MiniDom {
+  app: MiniElement;
+  document: MiniDocument;
+  window: MiniWindow;
+  getDraws(): number;
+  dispatchMessage(data: unknown): void;
+  click(target: MiniElement | null): void;
+  key(target: MiniElement | null, key: string): void;
+}
+
+function createMiniDom(): MiniDom {
+  const byId = new Map<string, MiniElement>();
   let canvasDraws = 0;
 
-  function makeStyle() {
-    const props = {};
+  function makeStyle(): Record<string, StyleValue> {
+    const props: Record<string, StyleValue> = {};
     return new Proxy(props, {
       get(t, k) {
-        if (k === 'setProperty') return (p, v) => { t[p] = v; };
-        return t[k] || '';
+        const key = String(k);
+        if (key === 'setProperty') return (p: string, v: string) => { t[p] = v; };
+        return t[key] || '';
       },
-      set(t, k, v) { t[k] = v; return true; }
+      set(t, k, v) { t[String(k)] = v as StyleValue; return true; }
     });
   }
 
-  function makeEl(tag, attrs = {}) {
-    const el = {
+  const camel = (s: string): string => s.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+
+  function makeEl(tag: string, attrs: Record<string, string> = {}): MiniElementInternal {
+    const el: MiniElementInternal = {
       tagName: String(tag || 'div').toUpperCase(),
       attrs: { ...attrs },
       dataset: {},
@@ -45,24 +126,24 @@ function createMiniDom() {
       width: 0,
       height: 0,
       get textContent() { return this._text || this._html; },
-      set textContent(v) { this._text = String(v); this._html = ''; },
+      set textContent(v: string) { this._text = String(v); this._html = ''; },
       get innerHTML() {
         return this._html || this._text || this.children.map(c => c.innerHTML).join('');
       },
-      set innerHTML(html) {
+      set innerHTML(html: string) {
         this._html = String(html);
         this._text = '';
         this.children = [];
         parseInto(this, this._html);
       },
-      setAttribute(k, v) {
+      setAttribute(k: string, v: unknown) {
         this.attrs[k] = String(v);
         if (k === 'id') byId.set(String(v), this);
         if (k === 'class') this.className = String(v);
         if (k.startsWith('data-')) this.dataset[camel(k.slice(5))] = String(v);
       },
-      getAttribute(k) { return this.attrs[k] ?? null; },
-      appendChild(child) {
+      getAttribute(k: string) { return this.attrs[k] ?? null; },
+      appendChild(child: MiniElement) {
         if (child.parentNode) {
           const i = child.parentNode.children.indexOf(child);
           if (i >= 0) child.parentNode.children.splice(i, 1);
@@ -77,16 +158,16 @@ function createMiniDom() {
         if (i >= 0) this.parentNode.children.splice(i, 1);
         this.parentNode = null;
       },
-      addEventListener(t, f) { (this.listeners[t] ||= []).push(f); },
-      closest(sel) {
-        let cur = this;
+      addEventListener(t: string, f: MiniListener) { (this.listeners[t] ||= []).push(f); },
+      closest(sel: string) {
+        let cur: MiniElement | null = this;
         while (cur) {
           if (matches(cur, sel)) return cur;
           cur = cur.parentNode;
         }
         return null;
       },
-      querySelector(sel) {
+      querySelector(sel: string): MiniElement | null {
         for (const c of this.children) {
           if (matches(c, sel)) return c;
           const found = c.querySelector(sel);
@@ -95,7 +176,7 @@ function createMiniDom() {
         return null;
       },
       focus() {},
-      getContext(kind) {
+      getContext(kind: string): CanvasStub | null {
         if (kind !== '2d') return null;
         return {
           save() {}, restore() {}, scale() {}, clearRect() {},
@@ -112,9 +193,7 @@ function createMiniDom() {
     return el;
   }
 
-  const camel = s => s.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-
-  function matches(el, sel) {
+  function matches(el: MiniElement, sel: string): boolean {
     if (sel.startsWith('#')) return el.attrs.id === sel.slice(1);
     const m = /^\[([^=\]]+)(?:="([^"]*)")?\]$/.exec(sel);
     if (!m) return false;
@@ -124,15 +203,15 @@ function createMiniDom() {
   }
 
   // Extract elements with ids/data-*/roles from static template markup for surgical querySelector/getElementById.
-  function parseInto(parent, html) {
+  function parseInto(parent: MiniElement, html: string): void {
     const tagRe = /<([a-z][a-z0-9-]*)(\s[^<>]*?)?\/?>/gi;
-    let m;
+    let m: RegExpExecArray | null;
     while ((m = tagRe.exec(html))) {
       const [, tag, rawAttrs] = m;
       if (!rawAttrs) continue;
-      const attrs = {};
+      const attrs: Record<string, string> = {};
       const attrRe = /([a-zA-Z0-9:-]+)(?:="([^"]*)")?/g;
-      let am;
+      let am: RegExpExecArray | null;
       while ((am = attrRe.exec(rawAttrs))) {
         attrs[am[1]] = am[2] !== undefined ? am[2] : '';
       }
@@ -144,65 +223,72 @@ function createMiniDom() {
   }
 
   const app = makeEl('div', { id: 'app' });
-  const docListeners = {};
-  const winListeners = {};
-  const document = {
+  const docListeners: Record<string, MiniListener[]> = {};
+  const winListeners: Record<string, MiniListener[]> = {};
+  const document: MiniDocument = {
     documentElement: makeEl('html'),
-    getElementById: id => byId.get(id) || null,
-    createElement: tag => makeEl(tag),
-    addEventListener: (t, f) => (docListeners[t] ||= []).push(f)
+    getElementById: (id: string) => byId.get(id) || null,
+    createElement: (tag: string) => makeEl(tag),
+    addEventListener: (t: string, f: MiniListener) => (docListeners[t] ||= []).push(f)
   };
-  const window = {
+  const window: MiniWindow = {
     devicePixelRatio: 2,
-    addEventListener: (t, f) => (winListeners[t] ||= []).push(f)
+    addEventListener: (t: string, f: MiniListener) => (winListeners[t] ||= []).push(f)
   };
   return {
     app, document, window,
     getDraws: () => canvasDraws,
-    dispatchMessage: data => (winListeners.message || []).forEach(f => f({ data })),
-    click: target => (docListeners.click || []).forEach(f => f({ target })),
-    key: (target, key) => (docListeners.keydown || []).forEach(f => f({ target, key, preventDefault() {} }))
+    dispatchMessage: (data: unknown) => (winListeners.message || []).forEach(f => f({ data })),
+    click: (target: MiniElement | null) => (docListeners.click || []).forEach(f => f({ target })),
+    key: (target: MiniElement | null, key: string) => (docListeners.keydown || []).forEach(f => f({ target, key, preventDefault() {} }))
   };
 }
 
-function mountView(scriptFile) {
+function mountView(scriptFile: string): { dom: MiniDom; posted: WebviewToHostMessage[] } {
   const dom = createMiniDom();
-  const posted = [];
-  const ctx = {
+  const posted: WebviewToHostMessage[] = [];
+  const ctx: Record<string, unknown> = {
     document: dom.document,
     window: dom.window,
     globalThis: dom.window,
     performance,
     console,
-    acquireVsCodeApi: () => ({ postMessage: m => posted.push(m) })
+    acquireVsCodeApi: () => ({ postMessage: (m: WebviewToHostMessage) => posted.push(m) })
   };
-  ctx.window.document = dom.document;
+  dom.window.document = dom.document;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../build/webview/media/ui-core.js'), 'utf8'), ctx);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../build/webview/media', scriptFile), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../../build/webview/media/ui-core.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../../build/webview/media', scriptFile), 'utf8'), ctx);
   assert(posted.some(m => m.type === 'ready'), `${scriptFile} must post ready on mount`);
   return { dom, posted };
 }
 
-(async () => {
+interface ViewMetric {
+  medianMs: number;
+  maxMs: number;
+  ipcBytes: number;
+  draws: number;
+}
+
+void (async () => {
   // Collect real fixture batches including a Cross-AZ spike tick
   const t = new MockTransport({ tickMs: 15 });
-  const msgs = [];
-  t.on('message', m => msgs.push(m));
+  const msgs: DaemonMessage[] = [];
+  t.on('message', (m: DaemonMessage) => msgs.push(m));
   t.connect();
   await new Promise(r => setTimeout(r, 420));
   t.setDemoSpike(true);
   await new Promise(r => setTimeout(r, 50));
   t.disconnect();
 
-  const hs = msgs.find(m => m.type === 'HostProfile');
-  const batches = msgs.filter(m => m.type === 'TelemetryBatch');
+  const hs = msgs.find((m): m is HostProfile => 'type' in m && m.type === 'HostProfile');
+  const batches = msgs.filter((m): m is TelemetryBatch => 'type' in m && m.type === 'TelemetryBatch');
   assert(hs && batches.length >= 10, 'expected handshake and 10+ batches');
   const { rate, rates } = await loadRates(hs);
 
   // Build realistic state snapshots across ticks
-  const history = [];
-  const snapshots = batches.slice(-15).map(b => {
+  const history: HistoryPoint[] = [];
+  const snapshots = batches.slice(-15).map((b): ContractState => {
     const recs = estimate(b, rate, rates, cfg.energy);
     const summary = summarize(b, recs, rate, cfg.anomalies, cfg.hoursPerMonth);
     const cat = summary.totals.cat;
@@ -214,16 +300,21 @@ function mountView(scriptFile) {
     };
   });
 
-  const views = [
-    ['sidebar', 'sidebar.js'],
-    ['panel', 'panel.js'],
-    ['dashboard', 'dashboard.js']
+  const views: Array<{ key: 'sidebar' | 'panel' | 'dashboard'; file: string }> = [
+    { key: 'sidebar', file: 'sidebar.js' },
+    { key: 'panel', file: 'panel.js' },
+    { key: 'dashboard', file: 'dashboard.js' }
   ];
-  const metrics = {};
+  const metrics: Record<string, ViewMetric> = {};
 
-  for (const [key, file] of views) {
+  for (const { key, file } of views) {
     const { dom, posted } = mountView(file);
-    const durations = [];
+    const byId = (id: string): MiniElement => {
+      const node = dom.document.getElementById(id);
+      assert(node, `missing element #${id}`);
+      return node;
+    };
+    const durations: number[] = [];
     let lastBytes = 0;
 
     for (const snap of snapshots) {
@@ -244,7 +335,7 @@ function mountView(scriptFile) {
 
     // Interactive checks per view
     if (key === 'sidebar') {
-      const card = dom.document.getElementById('sb-list').children[0];
+      const card = byId('sb-list').children[0];
       assert(card, 'sidebar renders service cost cards');
       const tog = card.querySelector('[data-toggle]');
       dom.click(tog);
@@ -255,59 +346,60 @@ function mountView(scriptFile) {
       assert(card.className.includes('open'), 'expanded PID drawer survives live surgical tick');
       dom.click(card.querySelector('[data-remediate]'));
       assert(posted.some(m => m.type === 'remediate'), 'sidebar remediate click posts message');
-      assert(!dom.document.getElementById('sb-anom').hidden, 'sidebar shows anomaly banner on spike');
-      assert(!dom.document.getElementById('sb-warn').hidden && Number(dom.document.getElementById('sb-warn-n').textContent) > 0,
+      assert(!byId('sb-anom').hidden, 'sidebar shows anomaly banner on spike');
+      assert(!byId('sb-warn').hidden && Number(byId('sb-warn-n').textContent) > 0,
         'sidebar shows the engine warning count');
-      const sshCard = dom.document.getElementById('sb-list').children.find(card => {
+      const sshCard = byId('sb-list').children.find(card => {
         const toggle = card.querySelector('[data-toggle]');
         return toggle && toggle.dataset.toggle.includes('ssh.service');
       });
-      assert(sshCard && !sshCard.querySelector('[data-role="action"]').innerHTML.includes('data-remediate'),
+      assert(sshCard, 'sidebar renders the protected ssh.service card');
+      assert(!sshCard.querySelector('[data-role="action"]')!.innerHTML.includes('data-remediate'),
         'sidebar hides remediation on protected slices');
     } else if (key === 'panel') {
       assert(dom.getDraws() > 0, 'bottom panel draws canvas timeline');
-      const mover = dom.document.getElementById('pn-movers').children[0];
+      const mover = byId('pn-movers').children[0];
       assert(mover, 'bottom panel renders top movers');
       dom.click(mover.querySelector('[data-remediate]'));
       assert(posted.some(m => m.type === 'remediate'), 'bottom panel remediate click posts message');
-      assert(!dom.document.getElementById('pn-anom').hidden, 'bottom panel surfaces active anomaly');
+      assert(!byId('pn-anom').hidden, 'bottom panel surfaces active anomaly');
     } else if (key === 'dashboard') {
       assert(dom.getDraws() > 0, 'dashboard draws canvas timeline');
-      assert(dom.document.getElementById('kpi-hr').textContent.includes('/hr'), 'dashboard renders hourly KPI');
-      assert(dom.document.getElementById('kpi-mo').textContent.includes('/mo'), 'dashboard renders monthly KPI');
-      assert(dom.document.getElementById('ov-anomalies').innerHTML.includes('VARANGIAN_CROSS_AZ'), 'dashboard displays Cross-AZ alert');
-      const notices = dom.document.getElementById('ov-anomalies').innerHTML;
+      assert(byId('kpi-hr').textContent.includes('/hr'), 'dashboard renders hourly KPI');
+      assert(byId('kpi-mo').textContent.includes('/mo'), 'dashboard renders monthly KPI');
+      assert(byId('ov-anomalies').innerHTML.includes('VARANGIAN_CROSS_AZ'), 'dashboard displays Cross-AZ alert');
+      const notices = byId('ov-anomalies').innerHTML;
       assert(notices.includes('FREE_EGRESS_TIER_NOTE'), 'dashboard renders free-egress info warning');
       assert(notices.includes('PLACEHOLDER_IDENTITY'), 'dashboard renders placeholder-identity warning');
       assert(notices.includes('notice-info') && notices.includes('notice-warn'), 'warnings use info and warn notice tones');
-      const sliceRows = dom.document.getElementById('ov-slices').children;
+      const sliceRows = byId('ov-slices').children;
       const sshRow = sliceRows.find(tr => tr.dataset.sliceName === 'ssh.service');
       assert(sshRow, 'dashboard renders the protected ssh.service slice row');
-      const sshAction = sshRow.querySelector('[data-role="action"]');
+      const sshAction = sshRow.querySelector('[data-role="action"]')!;
       assert(sshAction.innerHTML.includes('protected-chip') && !sshAction.innerHTML.includes('data-remediate'),
         'remediable:false rows hide actions behind a Protected chip');
       const workRow = sliceRows.find(tr => tr.dataset.sliceName === 'batch-worker.service');
-      assert(workRow && workRow.querySelector('[data-role="action"]').innerHTML.includes('data-remediate'),
+      assert(workRow && workRow.querySelector('[data-role="action"]')!.innerHTML.includes('data-remediate'),
         'remediable:true workload rows expose an action');
-      for (const tab of ['processes', 'carbon', 'remediation', 'overview']) {
-        dom.click(dom.document.getElementById('tab-' + tab));
-        assert(!dom.document.getElementById('sec-' + tab).hidden, `dashboard switches to ${tab} tab`);
+      for (const tab of ['processes', 'carbon', 'remediation', 'overview'] as const) {
+        dom.click(byId('tab-' + tab));
+        assert(!byId('sec-' + tab).hidden, `dashboard switches to ${tab} tab`);
       }
       // Verify search filter works on Processes tab
-      dom.click(dom.document.getElementById('tab-processes'));
-      const search = dom.document.getElementById('pr-search');
+      dom.click(byId('tab-processes'));
+      const search = byId('pr-search');
       search.value = 'postgres';
       (search.listeners.input || []).forEach(fn => fn({ target: search }));
-      assert(dom.document.getElementById('pr-count').textContent.startsWith('3 /'), 'process search filters to 3 postgres PIDs');
+      assert(byId('pr-count').textContent.startsWith('3 /'), 'process search filters to 3 postgres PIDs');
       // Verify mock demo controls auto-hide in live (non-mock) mode
       const livePayload = buildViewPayloads({ ...snapshots[snapshots.length - 1], isMock: false }, cfg, { spike: false, overrides: {} }).dashboard();
       dom.dispatchMessage(livePayload);
-      assert(dom.document.getElementById('db-demo-wrap').hidden, 'mock demo controls auto-hide when isMock is false');
+      assert(byId('db-demo-wrap').hidden, 'mock demo controls auto-hide when isMock is false');
     }
   }
 
   // Verify shell HTML uses nonce & strict CSP
-  const shell = fs.readFileSync(path.join(__dirname, '../media/console.html'), 'utf8');
+  const shell = fs.readFileSync(path.join(__dirname, '../../media/console.html'), 'utf8');
   assert(shell.includes("default-src 'none'") && shell.includes("script-src 'nonce-{{nonce}}'"), 'strict CSP intact');
 
   console.log('UI render OK: all 3 Webviews (Sidebar, Bottom Panel, FinOps Studio), surgical patching & handlers verified');

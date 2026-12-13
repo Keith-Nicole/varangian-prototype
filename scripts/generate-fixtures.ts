@@ -1,9 +1,13 @@
 // Generates all mock inputs: handshake, NDJSON telemetry, and AWS price-list-shaped JSON.
-const fs = require('fs');
-const path = require('path');
-const root = path.join(__dirname, '..', 'fixtures');
+import * as fs from 'fs';
+import * as path from 'path';
+
+// Compiled to out/scripts, so the repository root is two levels up.
+const root = path.join(__dirname, '..', '..', 'fixtures');
 fs.mkdirSync(path.join(root, 'prices'), { recursive: true });
-const w = (f, o, raw) => fs.writeFileSync(path.join(root, f), raw ? o : JSON.stringify(o, null, 2) + '\n');
+const w = (f: string, o: unknown, raw?: boolean): void => {
+  fs.writeFileSync(path.join(root, f), raw ? String(o) : JSON.stringify(o, null, 2) + '\n');
+};
 
 // 1. Opening handshake (static host profile, kept in RAM by the extension)
 fs.writeFileSync(path.join(root, 'handshake.json'), JSON.stringify({
@@ -11,9 +15,23 @@ fs.writeFileSync(path.join(root, 'handshake.json'), JSON.stringify({
   instance: { type: 'c5.2xlarge', region: 'ap-southeast-1', az: 'ap-southeast-1a', source: 'imdsv2' }
 }) + '\n');
 
+interface NetSpec { s: string; a: string; p: number; tx: number; rx: number; }
+interface ProcSpec {
+  pid: number;
+  comm: string;
+  slice: string;
+  cpu: number;
+  rss: number;
+  dr?: number;
+  dw?: number;
+  ops?: number;
+  net: NetSpec[];
+  azSpike?: boolean;
+}
+
 // 2. Telemetry batches (NDJSON, one TelemetryBatch per line, interval deltas)
 const MB = 1048576, DEV = (259 << 20) | 0, N = 120, STEP = 2000;
-const P = [
+const P: ProcSpec[] = [
   { pid: 4120, comm: 'postgres', slice: 'system.slice/postgresql.service', cpu: 0.30, rss: 512, dr: 2e5, dw: 6e5, ops: 40,
     net: [{ s: 'AmazonRDS', a: '172.28.2.10', p: 5432, tx: 3e5, rx: 9e5 }], azSpike: true },
   { pid: 4124, comm: 'postgres-wal', slice: 'system.slice/postgresql.service', cpu: 0.06, rss: 128, dr: 0, dw: 4e5, ops: 25, net: [] },
@@ -29,13 +47,13 @@ const P = [
   { pid: 811, comm: 'sshd', slice: 'ssh.service', cpu: 0.005, rss: 8, dr: 0, dw: 0, ops: 0,
     net: [{ s: 'PublicInternetEgress', a: '203.0.113.50', p: 22, tx: 4e3, rx: 4e3 }] }
 ];
-const lines = [];
+const lines: string[] = [];
 for (let i = 0; i < N; i++) {
   const processes = P.map((q, idx) => {
     const f = 0.75 + 0.5 * Math.abs(Math.sin(i * 0.37 + q.pid));
     const disk = (q.dr || q.dw || q.ops) ? [{ dev_id: DEV, service: 'AmazonEBS',
-      read_bytes: Math.round(q.dr * f), write_bytes: Math.round(q.dw * f),
-      read_ops: Math.round(q.ops * 0.4 * f), write_ops: Math.round(q.ops * 0.6 * f) }] : [];
+      read_bytes: Math.round((q.dr || 0) * f), write_bytes: Math.round((q.dw || 0) * f),
+      read_ops: Math.round((q.ops || 0) * 0.4 * f), write_ops: Math.round((q.ops || 0) * 0.6 * f) }] : [];
     const net = q.net.map(n => ({ daddr: n.a, dport: n.p, proto: 'tcp', service: n.s,
       tx_bytes: Math.round(n.tx * f), rx_bytes: Math.round(n.rx * f) }));
     if (q.azSpike && i >= 40 && i < 60)
@@ -61,8 +79,8 @@ w('prices/region_index.json', {
   regions: { 'ap-southeast-1': { regionCode: 'ap-southeast-1',
     currentVersionUrl: '/offers/v1.0/aws/AmazonEC2/20261101000000/ap-southeast-1/index.json' } }
 });
-const products = {}, OnDemand = {};
-function add(sku, productFamily, attributes, unit, price) {
+const products: Record<string, unknown> = {}, OnDemand: Record<string, unknown> = {};
+function add(sku: string, productFamily: string, attributes: Record<string, string>, unit: string, price: string): void {
   products[sku] = { sku, productFamily, attributes };
   const term = sku + '.JRTCKXETXF';
   OnDemand[sku] = { [term]: { offerTermCode: 'JRTCKXETXF', priceDimensions: { [term + '.6YS6EN2CT7']: { unit, pricePerUnit: { USD: price } } } } };

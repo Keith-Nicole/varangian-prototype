@@ -1,0 +1,25 @@
+# Only compiled output ships: out/ (extension host) + build/webview (webviews),
+# plus the HTML/CSS/font/SVG assets and fixtures loaded at runtime.
+
+# TypeScript sources and build config
+src/**
+extension.ts
+scripts/**
+types/**
+media/**/*.ts
+**/*.d.ts
+**/*.tsbuildinfo
+tsconfig*.json
+
+# Tooling and dev-only files
+.vscode/**
+.gitignore
+node_modules/**
+docs/**
+demo/**
+varangian-ext/**
+
+# Test-only artifacts
+out/scripts/**
+out/**/*.map
+fixtures/estimator-snapshot.json

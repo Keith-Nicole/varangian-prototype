@@ -1,26 +1,33 @@
 // Headless verification of transport framing, price loading, estimator/summary,
 // anomaly detection, live mock remediation mutations, and clean disconnect.
-const assert = require('assert');
-const { MockTransport } = require('../out/src/transport');
-const { loadRates } = require('../out/src/prices');
-const { estimate, summarize } = require('../out/src/estimator');
-const contract = require('../out/src/mock-contract');
-const cfg = require('../out/src/config');
-const { assertEstimatorParity } = require('./estimator-parity');
+import assert = require('assert');
+import { MockTransport } from '../src/transport';
+import type { DaemonMessage, JsonRpcResponse } from '../src/transport';
+import { loadRates } from '../src/prices';
+import { estimate, summarize } from '../src/estimator';
+import type { HostProfile, TelemetryBatch } from '../src/estimator';
+import * as contract from '../src/mock-contract';
+import type { ContractState } from '../src/mock-contract';
+import cfg = require('../src/config');
+import { assertEstimatorParity } from './estimator-parity';
 
-(async () => {
+void (async () => {
   // Guard: estimator/config output must match the pre-migration JS snapshot.
   assertEstimatorParity();
 
   const t = new MockTransport({ tickMs: 35 });
-  const msgs = [], acks = [];
-  t.on('message', m => (m.jsonrpc ? acks : msgs).push(m));
-  t.on('bad-line', l => assert.fail('bad line: ' + l));
+  const msgs: (HostProfile | TelemetryBatch)[] = [];
+  const acks: JsonRpcResponse[] = [];
+  t.on('message', (m: DaemonMessage) => {
+    if ('jsonrpc' in m) acks.push(m);
+    else msgs.push(m);
+  });
+  t.on('bad-line', (l: string) => assert.fail('bad line: ' + l));
   t.connect();
   await new Promise(r => setTimeout(r, 320));
 
-  const hs = msgs.find(m => m.type === 'HostProfile');
-  const batches = msgs.filter(m => m.type === 'TelemetryBatch');
+  const hs = msgs.find((m): m is HostProfile => m.type === 'HostProfile');
+  const batches = msgs.filter((m): m is TelemetryBatch => m.type === 'TelemetryBatch');
   assert(hs && batches.length >= 3, 'expected handshake and 3+ batches');
 
   const { rate, rates } = await loadRates(hs);
@@ -35,7 +42,7 @@ const { assertEstimatorParity } = require('./estimator-parity');
 
   // ---- Contract v1.0 adapter ------------------------------------------------
   const hostBanner = contract.buildHostBanner(hs, rate, rates, cfg);
-  const baseState = {
+  const baseState: ContractState = {
     connected: true, connState: 'connected', isMock: true, profile: hs, rate, rates,
     batch: batches[0], recs: baseRecs, summary: baseSum,
     history: [], log: [], audit: [], bad: 0, droppedFrames: 0, seqGaps: 0
@@ -67,12 +74,14 @@ const { assertEstimatorParity } = require('./estimator-parity');
   assert(snap.slices.every(g => typeof g.cgroup_id === 'string'), 'slice cgroup_id is a string');
   assert(snap.processes.every(p => typeof p.cgroup_id === 'string'), 'process cgroup_id is a string');
   const bigId = '9007199254740993';
-  const bigState = {
+  const bigState: ContractState = {
     ...baseState,
     batch: { ...batches[0], processes: batches[0].processes.map((p, i) => i === 0 ? { ...p, cgroup_id: bigId } : p) }
   };
   const bigSnap = contract.buildCostSnapshot(bigState, cfg, hostBanner);
-  assert.strictEqual(bigSnap.processes.find(p => p.tgid === batches[0].processes[0].pid).cgroup_id, bigId,
+  const bigProc = bigSnap.processes.find(p => p.tgid === batches[0].processes[0].pid);
+  assert(bigProc, 'the first fixture process survives the contract mapping');
+  assert.strictEqual(bigProc.cgroup_id, bigId,
     'cgroup_id above 2^53 survives as an exact string');
 
   // process_key is tgid:start_time_ticks and changes when a PID is reused.
@@ -106,13 +115,13 @@ const { assertEstimatorParity } = require('./estimator-parity');
     { id: ev.id, action: ev.action, status: ev.status, timeout_ms: ev.timeout_ms },
     { id: 'rem-001', action: 'ThrottleIo', status: 'not_yet_implemented', timeout_ms: 5000 }
   );
-  for (const action of ['ThrottleCpu', 'ThrottleMemory', 'ThrottleIo', 'KillCgroup']) {
+  for (const action of ['ThrottleCpu', 'ThrottleMemory', 'ThrottleIo', 'KillCgroup'] as const) {
     assert.strictEqual(contract.buildRemediationEvent({ action }).action, action);
   }
   assert(!JSON.stringify(contract.buildRemediationEvent({ action: 'ThrottleCpu' })).includes('KillPid'),
     'KillPid is not part of the contract');
 
-  const bwBefore = baseSum.slices.find(s => s.slice === 'system.slice/batch-worker.service').usdHr;
+  const bwBefore = baseSum.slices.find(s => s.slice === 'system.slice/batch-worker.service')!.usdHr;
 
   // Test protected-slice guard + live mock mutations
   t.send({ jsonrpc: '2.0', id: 1, method: 'remediate.enforce', params: { target: { cgroup: '/sys/fs/cgroup/system.slice/batch-worker.service' }, action: 'ThrottleCpu', quota_us: 20000, period_us: 100000 } });
@@ -120,24 +129,31 @@ const { assertEstimatorParity } = require('./estimator-parity');
   t.send({ jsonrpc: '2.0', id: 3, method: 'remediate.enforce', params: { target: { cgroup: '/sys/fs/cgroup/system.slice/nginx.service' }, action: 'KillCgroup', atomic: true } });
   await new Promise(r => setTimeout(r, 220));
 
-  assert.strictEqual(acks.find(a => a.id === 1).result.file, 'cpu.max');
-  assert.strictEqual(acks.find(a => a.id === 2).error.message, 'target_protected');
-  assert.strictEqual(acks.find(a => a.id === 3).result.file, 'cgroup.kill');
+  const a1 = acks.find(a => a.id === 1);
+  const a2 = acks.find(a => a.id === 2);
+  const a3 = acks.find(a => a.id === 3);
+  assert(a1 && a1.result && a2 && a2.error && a3 && a3.result, 'expected three JSON-RPC acks');
+  assert.strictEqual(a1.result.file, 'cpu.max');
+  assert.strictEqual(a2.error.message, 'target_protected');
+  assert.strictEqual(a3.result.file, 'cgroup.kill');
 
-  const afterBatch = msgs.filter(m => m.type === 'TelemetryBatch').pop();
+  const afterBatch = msgs.filter((m): m is TelemetryBatch => m.type === 'TelemetryBatch').pop();
+  assert(afterBatch, 'expected a telemetry batch after remediation');
   const afterSum = summarize(afterBatch, estimate(afterBatch, rate, rates, cfg.energy), rate, cfg.anomalies, cfg.hoursPerMonth);
-  const bwAfter = afterSum.slices.find(s => s.slice === 'system.slice/batch-worker.service').usdHr;
+  const bwAfter = afterSum.slices.find(s => s.slice === 'system.slice/batch-worker.service')!.usdHr;
   assert(bwAfter < bwBefore * 0.7, `expected CPU throttle to drop batch-worker cost (${bwBefore.toFixed(4)} -> ${bwAfter.toFixed(4)})`);
   assert(!afterSum.slices.some(s => s.slice === 'system.slice/nginx.service'), 'expected killed nginx.service to disappear');
 
   // Test forced demo Cross-AZ spike + reset
   t.setDemoSpike(true);
-  const spikeBatch = msgs.filter(m => m.type === 'TelemetryBatch').pop();
+  const spikeBatch = msgs.filter((m): m is TelemetryBatch => m.type === 'TelemetryBatch').pop();
+  assert(spikeBatch, 'expected a forced-spike telemetry batch');
   const spikeSum = summarize(spikeBatch, estimate(spikeBatch, rate, rates, cfg.energy), rate, cfg.anomalies, cfg.hoursPerMonth);
   assert(spikeSum.anomalies.some(a => a.code === 'VARANGIAN_CROSS_AZ'), 'expected forced Cross-AZ anomaly');
 
   t.resetDemo();
-  const resetBatch = msgs.filter(m => m.type === 'TelemetryBatch').pop();
+  const resetBatch = msgs.filter((m): m is TelemetryBatch => m.type === 'TelemetryBatch').pop();
+  assert(resetBatch, 'expected a reset telemetry batch');
   const resetSum = summarize(resetBatch, estimate(resetBatch, rate, rates, cfg.energy), rate, cfg.anomalies, cfg.hoursPerMonth);
   assert(resetSum.slices.some(s => s.slice === 'system.slice/nginx.service'), 'expected resetDemo to restore killed slice');
 

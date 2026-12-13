@@ -15,9 +15,9 @@
     "build": "tsc -b",
     "watch": "tsc -b --watch",
     "clean": "tsc -b --clean",
-    "fixtures": "npm run build && node scripts/generate-fixtures.js",
-    "test": "npm run build && node scripts/smoke-test.js",
-    "test:ui": "npm run build && node scripts/ui-render-test.js"
+    "fixtures": "npm run build && node out/scripts/generate-fixtures.js",
+    "test": "npm run build && node out/scripts/smoke-test.js",
+    "test:ui": "npm run build && node out/scripts/ui-render-test.js"
   },
   "contributes": {
     "viewsContainers": {
