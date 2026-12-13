@@ -10,21 +10,20 @@ export interface JsonRpcError {
   code: number;
   message: string;
   data?: { slice?: string };
-}
-
-export interface JsonRpcResult {
-  status?: string;
-  file?: string;
-  applied?: string;
   latency_ms?: number;
 }
 
-export interface JsonRpcResponse {
-  jsonrpc: '2.0';
-  id: number;
-  result?: JsonRpcResult;
-  error?: JsonRpcError;
+export interface JsonRpcResult {
+  status: string;
+  file: string;
+  applied: string;
+  latency_ms: number;
 }
+
+// A JSON-RPC response carries exactly one of result/error.
+export type JsonRpcResponse =
+  | { jsonrpc: '2.0'; id: number; result: JsonRpcResult; error?: undefined }
+  | { jsonrpc: '2.0'; id: number; result?: undefined; error: JsonRpcError };
 
 export interface RemediateParams {
   target?: { cgroup?: string };

@@ -10,7 +10,7 @@ export interface HostInstance {
 
 export interface HostProfile {
   v?: number;
-  type?: string;
+  type?: 'HostProfile';
   instance: HostInstance;
 }
 
@@ -62,7 +62,7 @@ export interface TelemetryProcess {
 
 export interface TelemetryBatch {
   v?: number;
-  type?: string;
+  type?: 'TelemetryBatch';
   seq: number;
   ts_ms: number;
   interval_ms: number;

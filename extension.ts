@@ -1,17 +1,68 @@
-const vscode = require('vscode');
-const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
-const { MockTransport } = require('./src/transport');
-const { loadRates } = require('./src/prices');
-const { estimate, summarize } = require('./src/estimator');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+import * as vscode from 'vscode';
+import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
+import { MockTransport, type DaemonMessage, type RemediateParams } from './src/transport';
+import { loadRates } from './src/prices';
+import { estimate, summarize } from './src/estimator';
 // Contract v1.0 adapter: the ONLY place legacy estimator fields are mapped to
 // docs/FRONTEND-OUTPUT-CONTRACT.md shapes. Webviews/editors consume its output.
-const contract = require('./src/mock-contract');
-const cfg = require('./src/config');
+import * as contract from './src/mock-contract';
+import cfg = require('./src/config');
+import type {
+  HostProfile,
+  HostRate,
+  PriceRates,
+  TelemetryBatch,
+  EstimateRec,
+  Summary
+} from './src/estimator';
+
+interface PendingRemediation {
+  slice: string;
+  action: RemediationAction;
+  eventId: string;
+  timeoutHandle: NodeJS.Timeout;
+}
+
+interface ExtensionState extends contract.ContractState {
+  connected: boolean;
+  isMock: boolean;
+  connState: ConnectionState;
+  retryInMs: number | null;
+  profile: HostProfile | null;
+  rate: HostRate | null;
+  rates: PriceRates | null;
+  batch: TelemetryBatch | null;
+  recs: EstimateRec[];
+  summary: Summary | null;
+  history: HistoryPoint[];
+  log: LogEntry[];
+  bad: number;
+  droppedFrames: number;
+  seqGaps: number;
+  lastSeq: number | null;
+  host_banner: HostBanner | null;
+  contract_snapshot: CostSnapshot | null;
+  audit: RemediationEvent[];
+  nextEventId: number;
+  pending: Map<number, PendingRemediation>;
+  nextId: number;
+  retryTimer?: NodeJS.Timeout;
+  manualClose?: boolean;
+}
+
+interface RemediateArg {
+  cgroup_path?: string;
+  slice?: string;
+  action?: RemediationAction;
+}
+
+type EditorState = 'live' | 'anom' | 'none' | 'muted' | 'paused';
 
 // Everything lives in RAM, including the opening handshake (S.profile).
-const S = {
+const S: ExtensionState = {
   connected: false, isMock: false, connState: 'disconnected', retryInMs: null,
   profile: null, rate: null, rates: null,
   batch: null, recs: [], summary: null, history: [], log: [], bad: 0,
@@ -20,13 +71,21 @@ const S = {
   audit: [], nextEventId: 1, pending: new Map(), nextId: 1
 };
 
-let transport, panel, sidebarProvider, panelProvider, status, deco, diags, codeLens, ext;
+let transport: MockTransport | undefined;
+let panel: vscode.WebviewPanel | undefined;
+let sidebarProvider: LazyWebviewProvider;
+let panelProvider: LazyWebviewProvider;
+let status: vscode.StatusBarItem;
+let deco: vscode.TextEditorDecorationType;
+let diags: vscode.DiagnosticCollection;
+let codeLens: VarangianCodeLens | undefined;
+let ext: vscode.ExtensionContext;
 let shellTemplate = '';
-let paintTimer = null;
-let lastDashboardTab = 'overview';
-const lineDeco = {};
+let paintTimer: NodeJS.Timeout | null = null;
+let lastDashboardTab: DashboardTab = 'overview';
+const lineDeco: Record<EditorState, vscode.TextEditorDecorationType> = {} as Record<EditorState, vscode.TextEditorDecorationType>;
 
-const STATE_STYLE = {
+const STATE_STYLE: Record<EditorState, { fg: string; border: string }> = {
   live:   { fg: 'editorInlayHint.foreground', border: 'textLink.foreground' },
   anom:   { fg: 'editorWarning.foreground',    border: 'editorWarning.foreground' },
   none:   { fg: 'editorInlayHint.foreground',  border: 'descriptionForeground' },
@@ -34,14 +93,14 @@ const STATE_STYLE = {
   paused: { fg: 'editorInlayHint.foreground',  border: 'disabledForeground' }
 };
 
-const usd = n => '$' + Number(n || 0).toFixed(4);
-const usdMo = n => '$' + Number(n || 0).toFixed(2);
+const usd = (n: unknown) => '$' + Number(n || 0).toFixed(4);
+const usdMo = (n: unknown) => '$' + Number(n || 0).toFixed(2);
 const clock = () => new Date().toTimeString().slice(0, 8);
 
 // Contract slices are matched by path / name; the transport still wants the
 // cgroup slice relative to /sys/fs/cgroup.
-const normSlice = p => String(p || '').replace(/^\/sys\/fs\/cgroup\//, '').replace(/^\/+/, '');
-const matchSlice = (slices, token) => {
+const normSlice = (p: unknown) => String(p || '').replace(/^\/sys\/fs\/cgroup\//, '').replace(/^\/+/, '');
+const matchSlice = (slices: readonly Slice[], token: string): Slice | undefined => {
   const t = normSlice(token);
   return slices.find(g =>
     g.cgroup_path === token || g.cgroup_path === '/' + t ||
@@ -50,18 +109,18 @@ const matchSlice = (slices, token) => {
   );
 };
 
-function demoState() {
+function demoState(): DemoState {
   return transport && typeof transport.getDemoState === 'function'
     ? transport.getDemoState() : { spike: false, overrides: {} };
 }
 
-function addLog(kind, text) {
+function addLog(kind: string, text: string): void {
   S.log.unshift({ t: clock(), kind, text });
   if (S.log.length > 30) S.log.pop();
 }
 
 // ---------- transport ----------
-function connect() {
+function connect(): void {
   clearTimeout(S.retryTimer);
   if (transport) { transport.removeAllListeners(); transport.disconnect(); }
   S.pending.clear();
@@ -96,7 +155,7 @@ function connect() {
   pushAll();
 }
 
-function disconnect() {
+function disconnect(): void {
   clearTimeout(S.retryTimer);
   S.manualClose = true;
   S.connState = 'disconnected';
@@ -105,7 +164,7 @@ function disconnect() {
   else pushAll();
 }
 
-function toggleDemoSpike(on) {
+function toggleDemoSpike(on?: boolean): void {
   if (!transport || typeof transport.setDemoSpike !== 'function') return;
   const next = on != null ? !!on : !demoState().spike;
   transport.setDemoSpike(next);
@@ -113,37 +172,38 @@ function toggleDemoSpike(on) {
   pushAll();
 }
 
-function resetDemo() {
+function resetDemo(): void {
   if (!transport || typeof transport.resetDemo !== 'function') return;
   transport.resetDemo();
   addLog('DEMO', 'Reset mock remediations and demo spikes');
   pushAll();
 }
 
-function onMessage(m) {
-  if (m.type === 'HostProfile') {
+function onMessage(m: DaemonMessage): void {
+  if ('type' in m && m.type === 'HostProfile') {
     S.profile = m;
     loadRates(m).then(({ rate, rates }) => { S.rate = rate; S.rates = rates; pushAll(); })
-      .catch(e => vscode.window.showErrorMessage('Varangian: price load failed: ' + e.message));
+      .catch((e: Error) => vscode.window.showErrorMessage('Varangian: price load failed: ' + e.message));
     pushAll();
-  } else if (m.type === 'TelemetryBatch') {
-    if (!S.rate) return;
+  } else if ('type' in m && m.type === 'TelemetryBatch') {
+    if (!S.rate || !S.rates) return;
     if (S.lastSeq != null && Number.isFinite(m.seq) && m.seq > S.lastSeq + 1) {
       S.seqGaps += m.seq - S.lastSeq - 1;
     }
     S.lastSeq = m.seq;
     S.batch = m;
     S.recs = estimate(m, S.rate, S.rates, cfg.energy);
-    S.summary = summarize(m, S.recs, S.rate, cfg.anomalies, cfg.hoursPerMonth);
-    const cat = S.summary.totals.cat;
+    const summary = summarize(m, S.recs, S.rate, cfg.anomalies, cfg.hoursPerMonth);
+    S.summary = summary;
+    const cat = summary.totals.cat;
     S.history.push({
       t: m.ts_ms, compute: cat.compute, memory: cat.memory,
       storage: cat.storage, network: cat.network,
-      anomaly: S.summary.anomalies.length > 0
+      anomaly: summary.anomalies.length > 0
     });
     if (S.history.length > 60) S.history.shift();
     pushAll();
-  } else if (m.jsonrpc === '2.0' && m.id != null) {
+  } else if ('jsonrpc' in m && m.jsonrpc === '2.0' && m.id != null) {
     const p = S.pending.get(m.id);
     S.pending.delete(m.id);
     const ev = p && S.audit.find(e => e.id === p.eventId);
@@ -156,19 +216,20 @@ function onMessage(m) {
       addLog('ACK', `#${m.id} ${p ? p.action : ''} applied: ${m.result.file} = ${m.result.applied} (${m.result.latency_ms} ms)`);
       vscode.window.showInformationMessage(`Varangian: ${p ? p.action : 'action'} applied to ${p ? p.slice : 'target'}.`);
     } else {
+      const error = m.error;
       if (ev) Object.assign(ev, {
-        status: 'rejected', rejection_reason: m.error.message,
-        latency_ms: m.error.latency_ms == null ? null : m.error.latency_ms
+        status: 'rejected', rejection_reason: error.message,
+        latency_ms: error.latency_ms == null ? null : error.latency_ms
       });
-      addLog('REJECTED', `#${m.id} ${m.error.message}${m.error.data ? ' (' + m.error.data.slice + ')' : ''}`);
-      vscode.window.showWarningMessage('Varangian: command rejected, ' + m.error.message);
+      addLog('REJECTED', `#${m.id} ${error.message}${error.data ? ' (' + error.data.slice + ')' : ''}`);
+      vscode.window.showWarningMessage('Varangian: command rejected, ' + error.message);
     }
     pushAll();
   }
 }
 
 // ---------- remediation ----------
-function auditEvent(slice, tgid, action, status = 'pending') {
+function auditEvent(slice: string, tgid: number | null, action: RemediationAction, status: RemediationStatus = 'pending'): RemediationEvent {
   const ev = contract.buildRemediationEvent({
     id: 'rem-' + String(S.nextEventId++).padStart(3, '0'),
     target_cgroup_path: '/' + normSlice(slice),
@@ -181,8 +242,9 @@ function auditEvent(slice, tgid, action, status = 'pending') {
   return ev;
 }
 
-async function remediate(arg) {
+async function remediate(arg?: string | RemediateArg): Promise<void> {
   if (!S.connected) { vscode.window.showWarningMessage('Varangian: daemon disconnected.'); return; }
+  if (!transport) return;
   const snap = S.contract_snapshot;
   const slices = snap ? snap.slices : [];
   let target = typeof arg === 'string' ? arg : arg && (arg.cgroup_path || arg.slice);
@@ -203,15 +265,16 @@ async function remediate(arg) {
     vscode.window.showWarningMessage(`Varangian: ${g.slice_name} is a denylisted system slice (target_protected).`);
     return;
   }
-  const ACTIONS = ['ThrottleCpu', 'ThrottleMemory', 'ThrottleIo', 'KillCgroup'];
-  const requested = arg && typeof arg === 'object' && !Array.isArray(arg) && ACTIONS.includes(arg.action)
+  const ACTIONS: RemediationAction[] = ['ThrottleCpu', 'ThrottleMemory', 'ThrottleIo', 'KillCgroup'];
+  const requested = arg && typeof arg === 'object' && !Array.isArray(arg) && arg.action != null && ACTIONS.includes(arg.action)
     ? arg.action : null;
-  const act = requested ? { action: requested } : await vscode.window.showQuickPick([
+  const choices: { label: string; action: RemediationAction }[] = [
     { label: 'Throttle CPU (cpu.max, 20% of one core)', action: 'ThrottleCpu' },
     { label: 'Throttle memory (memory.high, 256 MiB)', action: 'ThrottleMemory' },
     { label: 'Throttle I/O (io.max, 1,000 IOPS)', action: 'ThrottleIo' },
     { label: 'Kill cgroup (cgroup.kill, atomic)', action: 'KillCgroup' }
-  ], { title: 'Remediate ' + slice });
+  ];
+  const act = requested ? { action: requested } : await vscode.window.showQuickPick(choices, { title: 'Remediate ' + slice });
   if (!act) return;
   if (act.action === 'KillCgroup') {
     const ok = await vscode.window.showWarningMessage(
@@ -232,7 +295,7 @@ async function remediate(arg) {
 
   const id = S.nextId++;
   const ev = auditEvent(slice, null, act.action, 'pending');
-  const params = { target: { cgroup: '/sys/fs/cgroup/' + slice }, action: act.action };
+  const params: RemediateParams = { target: { cgroup: '/sys/fs/cgroup/' + slice }, action: act.action };
   if (act.action === 'ThrottleCpu') Object.assign(params, cfg.throttle);
   if (act.action === 'ThrottleMemory') params.high_bytes = cfg.memoryHighBytes;
   if (act.action === 'KillCgroup') params.atomic = true;
@@ -253,9 +316,9 @@ async function remediate(arg) {
 }
 
 // ---------- webview shell & visibility-gated IPC ----------
-function renderShell(webview, view, scriptFile) {
+function renderShell(webview: vscode.Webview, view: string, scriptFile: string): string {
   const nonce = crypto.randomBytes(16).toString('base64');
-  const mediaUri = file => webview.asWebviewUri(vscode.Uri.file(path.join(ext.extensionPath, 'media', file)));
+  const mediaUri = (file: string) => webview.asWebviewUri(vscode.Uri.file(path.join(ext.extensionPath, 'media', file)));
   return shellTemplate
     .split('{{nonce}}').join(nonce)
     .split('{{csp}}').join(webview.cspSource)
@@ -265,53 +328,60 @@ function renderShell(webview, view, scriptFile) {
     .split('{{scriptUri}}').join(String(mediaUri(scriptFile)));
 }
 
-function handleWebviewMsg(m, replyFn) {
+function handleWebviewMsg(m: WebviewToHostMessage | undefined, replyFn: () => void): void {
   if (!m) return;
-  if (m.type === 'ready') replyFn();
-  else if (m.type === 'openConsole') openConsole(m.tab);
-  else if (m.type === 'remediate') remediate(m.slice);
-  else if (m.type === 'connect') connect();
-  else if (m.type === 'disconnect') disconnect();
-  else if (m.type === 'demoSpike') toggleDemoSpike(m.on);
-  else if (m.type === 'demoReset') resetDemo();
-  else if (m.type === 'export_focus') {
-    vscode.window.showInformationMessage('FOCUS export is provided by the engine (not connected in the prototype)');
+  switch (m.type) {
+    case 'ready': replyFn(); break;
+    case 'openConsole': openConsole(m.tab); break;
+    case 'remediate': void remediate(m.slice); break;
+    case 'connect': connect(); break;
+    case 'disconnect': disconnect(); break;
+    case 'demoSpike': toggleDemoSpike(m.on); break;
+    case 'demoReset': resetDemo(); break;
+    case 'export_focus':
+      vscode.window.showInformationMessage('FOCUS export is provided by the engine (not connected in the prototype)');
+      break;
   }
 }
 
 class LazyWebviewProvider {
-  constructor(viewName, scriptFile, payloadKey) {
+  viewName: string;
+  scriptFile: string;
+  payloadKey: 'sidebar' | 'panel';
+  _view: vscode.WebviewView | null;
+
+  constructor(viewName: string, scriptFile: string, payloadKey: 'sidebar' | 'panel') {
     this.viewName = viewName;
     this.scriptFile = scriptFile;
     this.payloadKey = payloadKey;
     this._view = null;
   }
-  resolveWebviewView(webviewView) {
+  resolveWebviewView(webviewView: vscode.WebviewView): void {
     this._view = webviewView;
     webviewView.webview.options = {
       enableScripts: true,
       localResourceRoots: [vscode.Uri.file(path.join(ext.extensionPath, 'media'))]
     };
     webviewView.webview.html = renderShell(webviewView.webview, this.viewName, this.scriptFile);
-    webviewView.webview.onDidReceiveMessage(m => handleWebviewMsg(m, () => this.post()));
+    webviewView.webview.onDidReceiveMessage((m: unknown) => handleWebviewMsg(m as WebviewToHostMessage | undefined, () => this.post()));
     // Visibility-gated IPC: push a fresh snapshot immediately when revealed; stay silent while hidden.
     webviewView.onDidChangeVisibility(() => { if (webviewView.visible) this.post(); });
     webviewView.onDidDispose(() => { this._view = null; });
   }
-  post(payloads) {
+  post(payloads?: contract.ViewPayloads): void {
     if (!this._view || !this._view.visible) return;
     const p = payloads || contract.buildViewPayloads(S, cfg, demoState());
     this._view.webview.postMessage(p[this.payloadKey]());
   }
 }
 
-function postDashboard(payloads) {
+function postDashboard(payloads?: contract.ViewPayloads): void {
   if (!panel || !panel.visible) return;
   const p = payloads || contract.buildViewPayloads(S, cfg, demoState());
   panel.webview.postMessage(p.dashboard());
 }
 
-function openConsole(tab) {
+function openConsole(tab?: DashboardTab): void {
   if (tab) lastDashboardTab = tab;
   if (panel) {
     panel.reveal();
@@ -326,9 +396,9 @@ function openConsole(tab) {
     { enableScripts: true, localResourceRoots: [vscode.Uri.file(path.join(ext.extensionPath, 'media'))] }
   );
   panel.webview.html = renderShell(panel.webview, 'dashboard', 'dashboard.js');
-  panel.webview.onDidReceiveMessage(m => handleWebviewMsg(m, () => {
+  panel.webview.onDidReceiveMessage((m: unknown) => handleWebviewMsg(m as WebviewToHostMessage | undefined, () => {
     if (lastDashboardTab && lastDashboardTab !== 'overview') {
-      panel.webview.postMessage({ type: 'switchTab', tab: lastDashboardTab });
+      panel!.webview.postMessage({ type: 'switchTab', tab: lastDashboardTab });
     }
     postDashboard();
   }));
@@ -337,7 +407,7 @@ function openConsole(tab) {
 }
 
 // ---------- status bar ----------
-function updateStatus() {
+function updateStatus(): void {
   const snap = S.contract_snapshot;
   if (S.connected && snap && snap.slices.length) {
     const work = snap.totals.workloads_only;
@@ -369,8 +439,8 @@ function updateStatus() {
 }
 
 // ---------- editor UX: markers, decorations, diagnostics, CodeLens, Hover ----------
-function findMarkers(doc) {
-  const out = [];
+function findMarkers(doc: vscode.TextDocument): { line: vscode.TextLine; token: string }[] {
+  const out: { line: vscode.TextLine; token: string }[] = [];
   for (let i = 0; i < doc.lineCount; i++) {
     const line = doc.lineAt(i);
     const m = /@varangian\s+(\S+)/.exec(line.text);
@@ -379,33 +449,34 @@ function findMarkers(doc) {
   return out;
 }
 
-function sliceWarnings(snapshot, g) {
+function sliceWarnings(snapshot: CostSnapshot | null, g: Slice): Warning[] {
   return ((snapshot && snapshot.warnings) || []).filter(w => w.slice &&
     (normSlice(w.slice) === normSlice(g.cgroup_path) || w.slice === g.cgroup_path || g.cgroup_path.endsWith('/' + normSlice(w.slice))));
 }
 
-function paintEditors(editors) {
+function paintEditors(editors: readonly vscode.TextEditor[]): void {
   const snap = S.contract_snapshot;
   const slices = snap ? snap.slices : [];
   for (const ed of editors) {
-    const pills = [];
-    const ranges = { live: [], anom: [], none: [], muted: [], paused: [] };
-    const docDiags = [];
+    const pills: vscode.DecorationOptions[] = [];
+    const ranges: Record<EditorState, vscode.Range[]> = { live: [], anom: [], none: [], muted: [], paused: [] };
+    const docDiags: vscode.Diagnostic[] = [];
 
     for (const { line, token } of findMarkers(ed.document)) {
       const g = matchSlice(slices, token);
       const warns = g ? sliceWarnings(snap, g) : [];
       const hasAnom = warns.some(w => w.severity !== 'info');
-      const state = !S.connected ? 'paused'
+      const state: EditorState = !S.connected ? 'paused'
         : !g ? 'none'
         : g.scope === 'system' ? 'muted'
         : hasAnom ? 'anom' : 'live';
-      const env = (g && g.environmental) || {};
+      const env = g?.environmental;
+      // When state is not paused/none, matchSlice found a slice, so g is defined.
       const text = state === 'paused' ? '\u00a0paused · daemon offline\u00a0'
         : state === 'none' ? '\u00a0no telemetry for this slice\u00a0'
         : hasAnom
-          ? `\u00a0${usd(g.direct_usd_hr)}/hr · ${usdMo(g.projected_monthly_usd)}/mo · ${Number(env.gco2eq_hr || 0).toFixed(1)} gCO₂e/hr · ⚠ ${warns[0].code}\u00a0`
-          : `\u00a0${usd(g.direct_usd_hr)}/hr · ${usdMo(g.projected_monthly_usd)}/mo · ${Number(env.gco2eq_hr || 0).toFixed(1)} gCO₂e/hr${g.scope === 'system' ? ' · system' : ''}\u00a0`;
+          ? `\u00a0${usd(g!.direct_usd_hr)}/hr · ${usdMo(g!.projected_monthly_usd)}/mo · ${Number(env?.gco2eq_hr || 0).toFixed(1)} gCO₂e/hr · ⚠ ${warns[0].code}\u00a0`
+          : `\u00a0${usd(g!.direct_usd_hr)}/hr · ${usdMo(g!.projected_monthly_usd)}/mo · ${Number(env?.gco2eq_hr || 0).toFixed(1)} gCO₂e/hr${g!.scope === 'system' ? ' · system' : ''}\u00a0`;
       const st = STATE_STYLE[state];
       ranges[state].push(line.range);
       pills.push({
@@ -430,13 +501,13 @@ function paintEditors(editors) {
     }
 
     ed.setDecorations(deco, pills);
-    for (const k of Object.keys(lineDeco)) ed.setDecorations(lineDeco[k], ranges[k]);
+    for (const k of Object.keys(lineDeco) as EditorState[]) ed.setDecorations(lineDeco[k], ranges[k]);
     diags.set(ed.document.uri, docDiags);
   }
 }
 
-function schedulePaintForDoc(doc) {
-  clearTimeout(paintTimer);
+function schedulePaintForDoc(doc: vscode.TextDocument): void {
+  if (paintTimer) clearTimeout(paintTimer);
   paintTimer = setTimeout(() => {
     const targets = vscode.window.visibleTextEditors.filter(e => e.document === doc);
     if (targets.length) paintEditors(targets);
@@ -444,11 +515,13 @@ function schedulePaintForDoc(doc) {
   }, 150);
 }
 
-class VarangianCodeLens {
-  constructor() { this._e = new vscode.EventEmitter(); this.onDidChangeCodeLenses = this._e.event; }
-  refresh() { this._e.fire(); }
-  provideCodeLenses(doc) {
-    const lenses = [];
+class VarangianCodeLens implements vscode.CodeLensProvider {
+  _e: vscode.EventEmitter<void>;
+  onDidChangeCodeLenses: vscode.Event<void>;
+  constructor() { this._e = new vscode.EventEmitter<void>(); this.onDidChangeCodeLenses = this._e.event; }
+  refresh(): void { this._e.fire(); }
+  provideCodeLenses(doc: vscode.TextDocument): vscode.CodeLens[] {
+    const lenses: vscode.CodeLens[] = [];
     const snap = S.contract_snapshot;
     const slices = snap ? snap.slices : [];
     for (const { line, token } of findMarkers(doc)) {
@@ -458,7 +531,7 @@ class VarangianCodeLens {
         continue;
       }
       if (!g) continue;
-      const env = g.environmental || {};
+      const env = g.environmental;
       lenses.push(new vscode.CodeLens(line.range, {
         title: `$(graph) ${usd(g.direct_usd_hr)}/hr (${usdMo(g.projected_monthly_usd)}/mo) · ${Number(env.gco2eq_hr || 0).toFixed(1)} gCO₂eq/hr · ${Number(env.water_liters_hr || 0).toFixed(2)} L/hr`,
         command: 'varangian.openConsole'
@@ -492,7 +565,7 @@ class VarangianCodeLens {
   }
 }
 
-function provideHover(doc, pos) {
+function provideHover(doc: vscode.TextDocument, pos: vscode.Position): vscode.Hover | null {
   const line = doc.lineAt(pos.line);
   const m = /@varangian\s+(\S+)/.exec(line.text);
   if (!m) return null;
@@ -515,14 +588,19 @@ function provideHover(doc, pos) {
     md.appendMarkdown(`$(warning) **${warns[0].code}** — ${warns[0].message}\n\n`);
   }
   md.appendMarkdown(`| Category | Hourly | Monthly (×730h) |\n| :--- | ---: | ---: |\n`);
-  const cat = g.categories || {};
-  for (const [label, key] of [['Compute', 'compute'], ['Memory', 'memory'], ['Storage', 'storage'], ['Network', 'network']]) {
-    const v = Number(cat[key + '_usd_hr'] || 0);
+  const catRows: [string, keyof CategoryTotals][] = [
+    ['Compute', 'compute_usd_hr'],
+    ['Memory', 'memory_usd_hr'],
+    ['Storage', 'storage_usd_hr'],
+    ['Network', 'network_usd_hr']
+  ];
+  for (const [label, key] of catRows) {
+    const v = Number(g.categories[key] || 0);
     md.appendMarkdown(`| ${label} | \`${usd(v)}/hr\` | \`${usdMo(v * cfg.hoursPerMonth)}/mo\` |\n`);
   }
   md.appendMarkdown(`| **Total (direct)** | **\`${usd(g.direct_usd_hr)}/hr\`** | **\`${usdMo(g.projected_monthly_usd)}/mo\`** |\n`);
   md.appendMarkdown(`| Amortized (host share) | \`${usd(g.amortized_usd_hr)}/hr\` | \`${usdMo(g.amortized_usd_hr * cfg.hoursPerMonth)}/mo\` |\n\n`);
-  const env = g.environmental || {};
+  const env = g.environmental;
   md.appendMarkdown(`GreenOps: \`${Number(env.gco2eq_hr || 0).toFixed(1)} gCO₂eq/hr\` · \`${Number(env.water_liters_hr || 0).toFixed(2)} L/hr\` · ${g.scope} scope\n\n`);
   if (g.remediable) {
     const remArg = encodeURIComponent(JSON.stringify([g.cgroup_path]));
@@ -536,12 +614,12 @@ function provideHover(doc, pos) {
 // ---------- fan-out ----------
 // Build the contract envelope once per tick so webviews, CodeLens, Hover and
 // decorations all read the same host_banner / cost_snapshot / audit events.
-function ensureContract() {
+function ensureContract(): void {
   S.host_banner = contract.buildHostBanner(S.profile, S.rate, S.rates, cfg);
   S.contract_snapshot = contract.buildCostSnapshot(S, cfg, S.host_banner);
 }
 
-function pushAll() {
+function pushAll(): void {
   ensureContract();
   updateStatus();
   paintEditors(vscode.window.visibleTextEditors);
@@ -552,7 +630,7 @@ function pushAll() {
   postDashboard(payloads);
 }
 
-function activate(context) {
+export function activate(context: vscode.ExtensionContext): void {
   ext = context;
   shellTemplate = fs.readFileSync(path.join(ext.extensionPath, 'media', 'console.html'), 'utf8');
 
@@ -562,7 +640,7 @@ function activate(context) {
 
   diags = vscode.languages.createDiagnosticCollection('varangian');
   deco = vscode.window.createTextEditorDecorationType({});
-  for (const k of Object.keys(STATE_STYLE)) {
+  for (const k of Object.keys(STATE_STYLE) as EditorState[]) {
     const st = STATE_STYLE[k];
     lineDeco[k] = vscode.window.createTextEditorDecorationType({
       isWholeLine: true,
@@ -597,11 +675,9 @@ function activate(context) {
   connect();
 }
 
-function deactivate() {
-  clearTimeout(paintTimer);
+export function deactivate(): void {
+  if (paintTimer) clearTimeout(paintTimer);
   clearTimeout(S.retryTimer);
   for (const p of S.pending.values()) clearTimeout(p.timeoutHandle);
   if (transport) { transport.removeAllListeners(); transport.disconnect(); }
 }
-
-module.exports = { activate, deactivate };
