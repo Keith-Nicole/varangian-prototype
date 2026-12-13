@@ -1,33 +1,119 @@
 // Mock contract adapter (v1.0). This is the ONLY place that maps the prototype
 // estimator's legacy field names onto docs/FRONTEND-OUTPUT-CONTRACT.md.
 // Delete this file once the real Extension Host engine ships.
+import type {
+  Anomaly,
+  EstimateRec,
+  HostProfile,
+  HostRate,
+  PriceRates,
+  SliceAggregate,
+  Summary,
+  TelemetryBatch,
+  TelemetryProcess
+} from './estimator';
+
+// `config.ts` uses `export =`, so the module's type is the config object itself.
+type AppConfig = typeof import('./config');
+
 const GIB = 2 ** 30;
 const SCHEMA_VERSION = '1.0';
 const PRICE_SNAPSHOT_DATE = '2026-12-10';
 
-const FREE_EGRESS_TIER_NOTE = {
+const FREE_EGRESS_TIER_NOTE: Warning = {
   code: 'FREE_EGRESS_TIER_NOTE',
   severity: 'info',
   message: 'Marginal egress rates shown; AWS 100 GB/month account-wide free tier is not subtracted per host.'
 };
 
+const CAT_FIELDS: (keyof CategoryTotals)[] = [
+  'compute_usd_hr', 'memory_usd_hr', 'storage_usd_hr', 'network_usd_hr'
+];
+const CAT_KEY_BY_FIELD: Record<keyof CategoryTotals, CatKey> = {
+  compute_usd_hr: 'compute',
+  memory_usd_hr: 'memory',
+  storage_usd_hr: 'storage',
+  network_usd_hr: 'network'
+};
+
 // Stable per-PID start-time synthesis. A PID reuse with a new identity
 // (comm / slice / cgroup) gets a new start_time_ticks, so process_key stays unique.
-const procRegistry = new Map();
+const procRegistry = new Map<number, { sig: string; ticks: number }>();
 let nextStartTicks = 900000;
 
 // Mock-only short-lived process, advanced once per telemetry seq.
-const ephemeral = { lastSeq: null, tick: 0, entry: null };
+const ephemeral: { lastSeq: number | null; tick: number; entry: ProcessRow | null } = {
+  lastSeq: null,
+  tick: 0,
+  entry: null
+};
 
-function n(v) { return Number(v) || 0; }
+export interface ProcessIdentity {
+  pid?: number;
+  tgid?: number | null;
+  comm?: string;
+  slice?: string;
+  cgroup_id?: unknown;
+  start_time_ticks?: number | null;
+}
 
-function stringId(v, fallback) {
+export interface ProcessKey {
+  tgid: number;
+  start: number;
+  key: string;
+}
+
+export interface RemediationEventInput {
+  id?: string | number | null;
+  target_cgroup_path?: string;
+  target?: string;
+  target_tgid?: number | null;
+  action?: RemediationAction;
+  status?: RemediationStatus;
+  kernel_file?: string | null;
+  applied_value?: string | null;
+  latency_ms?: number | null;
+  rejection_reason?: string | null;
+  timeout_ms?: number | null;
+}
+
+export interface ContractState {
+  connected?: boolean;
+  connState?: ConnectionState;
+  isMock?: boolean;
+  profile?: HostProfile | null;
+  rate?: HostRate | null;
+  rates?: PriceRates | null;
+  batch?: TelemetryBatch | null;
+  recs?: EstimateRec[];
+  summary?: Summary | null;
+  history?: HistoryPoint[];
+  log?: LogEntry[];
+  audit?: RemediationEvent[];
+  bad?: number;
+  droppedFrames?: number;
+  seqGaps?: number;
+  retryInMs?: number | null;
+  host_banner?: HostBanner | null;
+  contract_snapshot?: CostSnapshot | null;
+  overrides?: Record<string, SliceOverride>;
+}
+
+export interface ViewPayloads {
+  sidebar: () => ViewUpdate;
+  panel: () => ViewUpdate;
+  dashboard: () => ViewUpdate;
+}
+
+function n(v: unknown): number { return Number(v) || 0; }
+
+export function stringId(v: unknown, fallback?: unknown): string {
   if (v === undefined || v === null || v === '') return fallback ? String(fallback) : '';
   if (typeof v === 'bigint') return v.toString();
   return String(v);
 }
 
-function hashString(s) {
+function hashString(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
@@ -36,28 +122,28 @@ function hashString(s) {
   return h >>> 0;
 }
 
-function isSystemScope(slice) {
+export function isSystemScope(slice: unknown): boolean {
   const s = String(slice || '').toLowerCase();
   const base = s.split('/').pop();
   if (base === 'root' || base === 'varangian.service') return true;
   return /(^|[\/.])(sshd?|ssh|systemd)([.\/-]|$)/.test(s);
 }
 
-function isRemediable(slice, cfg) {
+export function isRemediable(slice: unknown, cfg?: AppConfig): boolean {
   const base = String(slice || '').split('/').pop();
   const protectedSlices = (cfg && cfg.protectedSlices) || ['root', 'ssh.service', 'sshd.service', 'varangian.service'];
-  return !protectedSlices.includes(base);
+  return !protectedSlices.includes(base || '');
 }
 
-function scopeOf(slice) {
+function scopeOf(slice: unknown): Scope {
   return isSystemScope(slice) ? 'system' : 'workload';
 }
 
-function processKeyFor(p) {
+export function processKeyFor(p: ProcessIdentity): ProcessKey {
   const tgid = Math.trunc(n(p.tgid != null ? p.tgid : p.pid));
   const sig = [p.comm, p.slice, stringId(p.cgroup_id)].join('|');
   const prev = procRegistry.get(tgid);
-  let start;
+  let start: number;
   if (p.start_time_ticks != null) {
     start = Math.trunc(n(p.start_time_ticks));
   } else if (prev && prev.sig === sig) {
@@ -70,10 +156,15 @@ function processKeyFor(p) {
   return { tgid, start, key: `${tgid}:${start}` };
 }
 
-function roundRate(v) { return Math.round(n(v) * 1e8) / 1e8; }
+function roundRate(v: unknown): number { return Math.round(n(v) * 1e8) / 1e8; }
 
-function buildHostBanner(profileMsg, rate, rates, cfg) {
-  const inst = (profileMsg && profileMsg.instance) || profileMsg || {};
+export function buildHostBanner(
+  profileMsg: HostProfile | null | undefined,
+  rate: HostRate | null | undefined,
+  rates: PriceRates | null | undefined,
+  cfg: AppConfig
+): HostBanner {
+  const inst: Partial<HostProfile['instance']> = (profileMsg && profileMsg.instance) || profileMsg || {};
   const vcpu = n(rate && rate.vcpu) || 1;
   const gib = n(rate && rate.gib) || 1;
   const hourly = n(rate && rate.usdHr);
@@ -127,8 +218,8 @@ function buildHostBanner(profileMsg, rate, rates, cfg) {
   };
 }
 
-function synthesizeWarnings(hostBanner, S) {
-  const out = [{ ...FREE_EGRESS_TIER_NOTE }];
+function synthesizeWarnings(hostBanner: HostBanner | null, S: ContractState): Warning[] {
+  const out: Warning[] = [{ ...FREE_EGRESS_TIER_NOTE }];
   if (!hostBanner || hostBanner.discovery_mode !== 'imdsv2') {
     out.push({
       code: 'PLACEHOLDER_IDENTITY',
@@ -152,20 +243,22 @@ function synthesizeWarnings(hostBanner, S) {
     });
   }
   const rates = hostBanner && hostBanner.pricing_meta && hostBanner.pricing_meta.unit_rates;
-  const io2Used = (S && S.batch && S.batch.processes || []).some(p =>
+  const io2Used = ((S.batch && S.batch.processes) || []).some(p =>
     (p.disk || []).some(d => /io2/i.test(String(d.volume_type || d.volumeType || d.service || ''))));
-  if (hostBanner && hostBanner.pricing_meta && (n(hostBanner.pricing_meta.io2_provisioned_gib) > 0 || io2Used) && rates.ebs_io2_gb_month != null) {
+  if (hostBanner && hostBanner.pricing_meta && (n(hostBanner.pricing_meta.io2_provisioned_gib) > 0 || io2Used) && rates && rates.ebs_io2_gb_month != null) {
     out.push({
       code: 'EBS_IO2_BLOAT_1000_1',
       severity: 'warn',
       message: 'io2 volumes are costed at the forced 1,000:1 IOPS:GB ratio; over-provisioned IOPS inflates storage spend.'
     });
   }
-  const anomalies = (S && S.summary && S.summary.anomalies) || [];
+  const anomalies = (S.summary && S.summary.anomalies) || [];
   for (const a of anomalies) {
+    // Estimate anomalies use the legacy "warning" token; the contract uses "warn".
+    const severity: WarningSeverity = a.severity === 'info' ? 'info' : 'warn';
     out.push({
       code: a.code,
-      severity: a.severity === 'warning' ? 'warn' : (a.severity || 'warn'),
+      severity,
       message: `${a.title}: ${a.detail}`,
       slice: a.slice
     });
@@ -173,8 +266,8 @@ function synthesizeWarnings(hostBanner, S) {
   return out;
 }
 
-function categoriesOf(g) {
-  const cat = (g && g.cat) || {};
+function categoriesOf(g: SliceAggregate | null | undefined): CategoryTotals {
+  const cat: Partial<CatValues> = (g && g.cat) || {};
   return {
     compute_usd_hr: n(cat.compute),
     memory_usd_hr: n(cat.memory),
@@ -183,24 +276,24 @@ function categoriesOf(g) {
   };
 }
 
-function zeroCategories() {
+function zeroCategories(): CategoryTotals {
   return { compute_usd_hr: 0, memory_usd_hr: 0, storage_usd_hr: 0, network_usd_hr: 0 };
 }
 
-function serviceCategory(name) {
+function serviceCategory(name: string): ServiceCategory {
   if (name === 'AmazonEC2') return 'compute_memory';
   if (name === 'AmazonEBS' || name === 'AmazonEFS') return 'storage';
   return 'network';
 }
 
-function sliceCgroupId(S, g) {
-  const procs = (S && S.batch && S.batch.processes) || [];
+function sliceCgroupId(S: ContractState, g: { slice?: string }): string {
+  const procs = (S.batch && S.batch.processes) || [];
   const p = procs.find(x => x.slice === g.slice);
   if (p && p.cgroup_id != null) return stringId(p.cgroup_id);
   return String(4294967296 + hashString(String(g.slice)));
 }
 
-function activePolicy(overrides, slice) {
+function activePolicy(overrides: Record<string, SliceOverride> | null | undefined, slice: string): ActivePolicy | null {
   const ov = overrides && overrides[slice];
   if (!ov) return null;
   if (ov.killed) return { action: 'KillCgroup', label: 'Killed' };
@@ -209,7 +302,7 @@ function activePolicy(overrides, slice) {
   return null;
 }
 
-function diskTotals(p) {
+function diskTotals(p: TelemetryProcess): { read: number; write: number; ops: number } {
   return (p.disk || []).reduce((a, d) => ({
     read: a.read + n(d.read_bytes),
     write: a.write + n(d.write_bytes),
@@ -217,17 +310,17 @@ function diskTotals(p) {
   }), { read: 0, write: 0, ops: 0 });
 }
 
-function netTotals(p) {
+function netTotals(p: TelemetryProcess): { tx: number; rx: number } {
   return (p.net || []).reduce((a, x) => ({ tx: a.tx + n(x.tx_bytes), rx: a.rx + n(x.rx_bytes) }), { tx: 0, rx: 0 });
 }
 
-function primaryService(r) {
+function primaryService(r: EstimateRec | null | undefined): string | null {
   const svc = (r && r.svcHr) || {};
   return Object.entries(svc).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
 }
 
-function ephemeralProcesses(S) {
-  const seq = S && S.batch ? S.batch.seq : null;
+function ephemeralProcesses(S: ContractState): ProcessRow[] {
+  const seq = S.batch ? S.batch.seq : null;
   if (seq != null && seq !== ephemeral.lastSeq) {
     ephemeral.lastSeq = seq;
     ephemeral.tick++;
@@ -261,7 +354,7 @@ function ephemeralProcesses(S) {
       environmental: { gco2eq_hr: 0.1, water_liters_hr: 0.0001 }
     };
   }
-  const rows = [];
+  const rows: ProcessRow[] = [];
   if ((phase === 8 || phase === 9) && ephemeral.entry) {
     rows.push({ ...ephemeral.entry, exited: phase === 9 });
   }
@@ -269,17 +362,18 @@ function ephemeralProcesses(S) {
   return rows;
 }
 
-function buildCostSnapshot(S, cfg, hostBanner) {
-  const batch = S && S.batch;
-  const summary = S && S.summary;
-  const overrides = S && S.overrides;
-  const connected = !!(S && S.connected);
+export function buildCostSnapshot(S: ContractState, cfg: AppConfig, hostBanner: HostBanner | null): CostSnapshot {
+  const batch = S.batch || null;
+  const summary = S.summary || null;
+  const overrides = S.overrides;
+  const connected = !!S.connected;
   const intervalMs = n(batch && batch.interval_ms) || ((cfg && cfg.tickMs) || 2000);
   const hours = (cfg && cfg.hoursPerMonth) || 730;
 
   const warnings = synthesizeWarnings(hostBanner, S);
 
   if (!batch || !summary) {
+    const state: ConnectionState = connected ? 'connected' : (S.connState || 'disconnected');
     return {
       schema_version: SCHEMA_VERSION,
       type: 'cost_snapshot',
@@ -287,11 +381,11 @@ function buildCostSnapshot(S, cfg, hostBanner) {
       timestamp_ms: n(batch && batch.ts_ms),
       interval_ms: intervalMs,
       connection: {
-        state: connected ? 'connected' : (S && S.connState) || 'disconnected',
-        retry_in_ms: connected ? null : (S && S.retryInMs) || null,
-        dropped_frames: n(S && S.droppedFrames),
-        malformed_lines: n(S && S.bad),
-        seq_gaps: n(S && S.seqGaps)
+        state,
+        retry_in_ms: connected ? null : (S.retryInMs || null),
+        dropped_frames: n(S.droppedFrames),
+        malformed_lines: n(S.bad),
+        seq_gaps: n(S.seqGaps)
       },
       host_metrics: { cpu_util_pct: 0, mem_used_bytes: 0, mem_total_bytes: n(hostBanner && hostBanner.total_mem_gib) * GIB, mem_util_pct: 0, load_avg_1m: 0, load_avg_5m: 0 },
       totals: {
@@ -312,30 +406,30 @@ function buildCostSnapshot(S, cfg, hostBanner) {
   const procs = batch.processes || [];
   const recs = S.recs || [];
   const recByPid = new Map(recs.map(r => [r.pid, r]));
-  const units = (hostBanner && hostBanner.pricing_meta && hostBanner.pricing_meta.unit_rates) || {};
+  const units: Partial<UnitRates> = (hostBanner && hostBanner.pricing_meta && hostBanner.pricing_meta.unit_rates) || {};
 
   let workloadDirect = 0;
   let systemDirect = 0;
-  const workloadCat = { compute_usd_hr: 0, memory_usd_hr: 0, storage_usd_hr: 0, network_usd_hr: 0 };
-  const systemCat = { compute_usd_hr: 0, memory_usd_hr: 0, storage_usd_hr: 0, network_usd_hr: 0 };
+  const workloadCat: CategoryTotals = { compute_usd_hr: 0, memory_usd_hr: 0, storage_usd_hr: 0, network_usd_hr: 0 };
+  const systemCat: CategoryTotals = { compute_usd_hr: 0, memory_usd_hr: 0, storage_usd_hr: 0, network_usd_hr: 0 };
 
   for (const g of slices) {
     const scope = scopeOf(g.slice);
     if (scope === 'workload') {
       workloadDirect += n(g.usdHr);
-      for (const k of Object.keys(workloadCat)) workloadCat[k] += n(g.cat && g.cat[k.replace('_usd_hr', '')]);
+      for (const k of CAT_FIELDS) workloadCat[k] += n(g.cat && g.cat[CAT_KEY_BY_FIELD[k]]);
     } else {
       systemDirect += n(g.usdHr);
-      for (const k of Object.keys(systemCat)) systemCat[k] += n(g.cat && g.cat[k.replace('_usd_hr', '')]);
+      for (const k of CAT_FIELDS) systemCat[k] += n(g.cat && g.cat[CAT_KEY_BY_FIELD[k]]);
     }
   }
 
   const idleHost = n(summary.host && summary.host.idleHostHr);
-  const amortize = (direct, scope) => direct + (scope === 'workload' && workloadDirect > 0 ? idleHost * (direct / workloadDirect) : 0);
+  const amortize = (direct: number, scope: Scope) => direct + (scope === 'workload' && workloadDirect > 0 ? idleHost * (direct / workloadDirect) : 0);
 
-  const contractSlices = slices.map(g => {
+  const contractSlices: Slice[] = slices.map(g => {
     const scope = scopeOf(g.slice);
-    const base = String(g.slice || '').split('/').pop();
+    const base = String(g.slice || '').split('/').pop() || '';
     const direct = n(g.usdHr);
     const pids = g.pids || [];
     return {
@@ -364,7 +458,7 @@ function buildCostSnapshot(S, cfg, hostBanner) {
     return a + (p && scopeOf(p.slice) === 'workload' ? n(r.usdPerHr) : 0);
   }, 0);
 
-  const contractProcesses = procs.map(p => {
+  const contractProcesses: ProcessRow[] = procs.map(p => {
     const rec = recByPid.get(p.pid);
     const pk = processKeyFor(p);
     const scope = scopeOf(p.slice);
@@ -414,7 +508,7 @@ function buildCostSnapshot(S, cfg, hostBanner) {
   const natUptime = hostBanner && hostBanner.nat_routed ? n(units.nat_uptime_hr) : 0;
   const totalHost = provisioned + publicIpv4 + natUptime;
 
-  const serviceBreakdown = (summary.services || []).map(sv => ({
+  const serviceBreakdown: ServiceBreakdownEntry[] = (summary.services || []).map(sv => ({
     aws_service: sv.name,
     category: serviceCategory(sv.name),
     usd_hr: n(sv.usdHr),
@@ -424,8 +518,9 @@ function buildCostSnapshot(S, cfg, hostBanner) {
   const cpuUtil = procs.reduce((a, p) => a + n(p.cpu_ns), 0) / (intervalMs * 1e6 * (n(hostBanner && hostBanner.vcpu_count) || 1)) * 100;
   const memUsed = procs.reduce((a, p) => a + n(p.rss_bytes), 0);
   const memTotal = n(hostBanner && hostBanner.total_mem_gib) * GIB;
-  const energy = (cfg && cfg.energy) || {};
+  const energy = (cfg && cfg.energy) || ({} as EnergyModel);
 
+  const state: ConnectionState = connected ? 'connected' : (S.connState || 'disconnected');
   return {
     schema_version: SCHEMA_VERSION,
     type: 'cost_snapshot',
@@ -433,7 +528,7 @@ function buildCostSnapshot(S, cfg, hostBanner) {
     timestamp_ms: n(batch.ts_ms),
     interval_ms: intervalMs,
     connection: {
-      state: connected ? 'connected' : (S.connState || 'disconnected'),
+      state,
       retry_in_ms: connected ? null : (S.retryInMs || null),
       dropped_frames: n(S.droppedFrames),
       malformed_lines: n(S.bad),
@@ -488,7 +583,7 @@ function buildCostSnapshot(S, cfg, hostBanner) {
   };
 }
 
-function buildRemediationEvent(input) {
+export function buildRemediationEvent(input?: RemediationEventInput): RemediationEvent {
   const e = input || {};
   return {
     id: String(e.id == null ? '' : e.id),
@@ -504,17 +599,16 @@ function buildRemediationEvent(input) {
   };
 }
 
-function withBytes(obj) {
-  obj.ipcBytes = Buffer.byteLength(JSON.stringify(obj), 'utf8');
-  return obj;
+function withBytes<T extends object>(obj: T): T & { ipcBytes: number } {
+  return Object.assign(obj, { ipcBytes: Buffer.byteLength(JSON.stringify(obj), 'utf8') });
 }
 
-function buildViewPayloads(S, cfg, demoState = { spike: false, overrides: {} }) {
+export function buildViewPayloads(S: ContractState, cfg: AppConfig, demoState: DemoState = { spike: false, overrides: {} }): ViewPayloads {
   let hostBanner = S.host_banner || null;
   if (!hostBanner && S.rate) hostBanner = buildHostBanner(S.profile, S.rate, S.rates, cfg);
   const snapshot = S.contract_snapshot || buildCostSnapshot(S, cfg, hostBanner);
   const events = (S.audit || []).slice(0, 30);
-  const viewState = {
+  const viewState: ViewState = {
     history: S.history || [],
     log: S.log || [],
     demo_spike: !!demoState.spike,
@@ -523,7 +617,7 @@ function buildViewPayloads(S, cfg, demoState = { spike: false, overrides: {} }) 
   };
   const payload = () => withBytes({
     schema_version: SCHEMA_VERSION,
-    type: 'view_update',
+    type: 'view_update' as const,
     connected: !!S.connected,
     is_mock: !!S.isMock,
     host_banner: hostBanner,
@@ -534,15 +628,7 @@ function buildViewPayloads(S, cfg, demoState = { spike: false, overrides: {} }) 
   return { sidebar: payload, panel: payload, dashboard: payload };
 }
 
-module.exports = {
+export {
   SCHEMA_VERSION,
-  FREE_EGRESS_TIER_NOTE,
-  buildHostBanner,
-  buildCostSnapshot,
-  buildRemediationEvent,
-  buildViewPayloads,
-  isSystemScope,
-  isRemediable,
-  stringId,
-  processKeyFor
+  FREE_EGRESS_TIER_NOTE
 };

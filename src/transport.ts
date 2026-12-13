@@ -1,15 +1,73 @@
 // Mock transport. Same interface a real ssh2 (or future Protobuf) wrapper will expose:
 //   connect(), send(jsonRpcRequest), disconnect(), events: 'message' | 'bad-line' | 'closed'
-const fs = require('fs');
-const path = require('path');
-const { EventEmitter } = require('events');
-const cfg = require('./config');
+import fs = require('fs');
+import path = require('path');
+import { EventEmitter } from 'events';
+import cfg = require('./config');
+import type { HostProfile, TelemetryBatch } from './estimator';
 
-class MockTransport extends EventEmitter {
-  constructor(opts = {}) {
+export interface JsonRpcError {
+  code: number;
+  message: string;
+  data?: { slice?: string };
+}
+
+export interface JsonRpcResult {
+  status?: string;
+  file?: string;
+  applied?: string;
+  latency_ms?: number;
+}
+
+export interface JsonRpcResponse {
+  jsonrpc: '2.0';
+  id: number;
+  result?: JsonRpcResult;
+  error?: JsonRpcError;
+}
+
+export interface RemediateParams {
+  target?: { cgroup?: string };
+  action?: RemediationAction;
+  quota_us?: number;
+  period_us?: number;
+  high_bytes?: number;
+  atomic?: boolean;
+}
+
+export interface JsonRpcRequest {
+  jsonrpc: '2.0';
+  id: number;
+  method: string;
+  params?: RemediateParams;
+}
+
+export type DaemonMessage = HostProfile | TelemetryBatch | JsonRpcResponse;
+
+export interface MockTransport {
+  on(event: 'message', listener: (message: DaemonMessage) => void): this;
+  on(event: 'bad-line', listener: (line: string) => void): this;
+  on(event: 'closed', listener: () => void): this;
+}
+
+export class MockTransport extends EventEmitter {
+  isMock: boolean;
+  dir: string;
+  tickMs: number;
+  buf: string;
+  timer: NodeJS.Timeout | null;
+  _hsTimer: NodeJS.Timeout | null;
+  _ackTimers: Set<NodeJS.Timeout>;
+  open: boolean;
+  _overrides: Map<string, SliceOverride>;
+  _forceSpike: boolean;
+  _lines: string[];
+  _idx: number;
+
+  constructor(opts: { dir?: string; tickMs?: number } = {}) {
     super();
     this.isMock = true;
-    this.dir = opts.dir || path.join(__dirname, '..', 'fixtures');
+    this.dir = opts.dir || path.join(__dirname, '..', '..', 'fixtures');
     this.tickMs = opts.tickMs || cfg.tickMs;
     this.buf = '';
     this.timer = null;
@@ -22,7 +80,7 @@ class MockTransport extends EventEmitter {
     this._idx = 0;
   }
 
-  connect() {
+  connect(): void {
     this._clearTimers();
     this.buf = '';
     this.open = true;
@@ -36,14 +94,16 @@ class MockTransport extends EventEmitter {
     this.timer = setInterval(() => this._emitNext(), this.tickMs);
   }
 
-  _emitNext() {
+  _emitNext(): void {
     if (!this.open || !this._lines.length) return;
     const raw = this._lines[this._idx++ % this._lines.length];
+    if (raw === undefined) return;
     if (!this._overrides.size && !this._forceSpike) {
       this._push(raw + '\n');
       return;
     }
-    const batch = JSON.parse(raw);
+    // JSON boundary: fixture lines are TelemetryBatch objects.
+    const batch = JSON.parse(raw) as TelemetryBatch;
     const intervalNs = batch.interval_ms * 1e6;
     const nextProcs = [];
     for (const p of batch.processes) {
@@ -80,22 +140,25 @@ class MockTransport extends EventEmitter {
   }
 
   // Deliver text in two chunks, split mid-line on purpose, to exercise the framer.
-  _push(s) { const m = s.length >> 1; this._data(s.slice(0, m)); this._data(s.slice(m)); }
+  _push(s: string): void { const m = s.length >> 1; this._data(s.slice(0, m)); this._data(s.slice(m)); }
 
   // The real NDJSON framer: buffer chunks, split on \n, parse each line.
-  _data(s) {
+  _data(s: string): void {
     this.buf += s;
-    let n;
+    let n: number;
     while ((n = this.buf.indexOf('\n')) >= 0) {
       const line = this.buf.slice(0, n);
       this.buf = this.buf.slice(n + 1);
       if (!line.trim()) continue;
-      try { this.emit('message', JSON.parse(line)); } catch { this.emit('bad-line', line); }
+      try {
+        // JSON boundary: every NDJSON line is a daemon message.
+        this.emit('message', JSON.parse(line) as DaemonMessage);
+      } catch { this.emit('bad-line', line); }
     }
   }
 
   // Mock daemon: protected-slice guard, apply live mock override, then ack matching request id.
-  send(req) {
+  send(req: JsonRpcRequest): void {
     if (!this.open) return;
     const t0 = Date.now();
     const tid = setTimeout(() => {
@@ -104,23 +167,23 @@ class MockTransport extends EventEmitter {
       const p = req.params || {};
       const cg = (p.target && p.target.cgroup) || '';
       const slice = cg.replace(/^\/sys\/fs\/cgroup\//, '');
-      const base = cg.split('/').pop();
-      let res;
+      const base = cg.split('/').pop() || '';
+      let res: JsonRpcResponse;
       if (cfg.protectedSlices.includes(base)) {
         res = { jsonrpc: '2.0', id: req.id, error: { code: -32001, message: 'target_protected', data: { slice: base } } };
       } else {
-        const cur = this._overrides.get(slice) || {};
+        const cur: SliceOverride = this._overrides.get(slice) || {};
         if (p.action === 'ThrottleCpu' && p.quota_us && p.period_us) cur.cpuCapRatio = p.quota_us / p.period_us;
         else if (p.action === 'ThrottleMemory' && p.high_bytes) cur.memHighBytes = p.high_bytes;
         else if (p.action === 'KillCgroup') cur.killed = true;
         if (slice) this._overrides.set(slice, cur);
 
-        const map = {
+        const map: Record<string, [string, string]> = {
           ThrottleCpu: ['cpu.max', `${p.quota_us} ${p.period_us}`],
           ThrottleMemory: ['memory.high', String(p.high_bytes)],
           KillCgroup: ['cgroup.kill', '1']
         };
-        const [file, applied] = map[p.action] || ['unknown', ''];
+        const [file, applied] = map[p.action || ''] || ['unknown', ''];
         res = { jsonrpc: '2.0', id: req.id, result: { status: 'applied', file, applied, latency_ms: Date.now() - t0 } };
       }
       this._data(JSON.stringify(res) + '\n');
@@ -129,27 +192,27 @@ class MockTransport extends EventEmitter {
   }
 
   // Mock-only demo helpers (ignored by real transports).
-  setDemoSpike(on) { this._forceSpike = !!on; this._emitNext(); }
-  resetDemo() { this._overrides.clear(); this._forceSpike = false; this._emitNext(); }
-  getDemoState() {
-    const overrides = {};
+  setDemoSpike(on: boolean): void { this._forceSpike = !!on; this._emitNext(); }
+  resetDemo(): void { this._overrides.clear(); this._forceSpike = false; this._emitNext(); }
+  getDemoState(): DemoState {
+    const overrides: Record<string, SliceOverride> = {};
     for (const [k, v] of this._overrides.entries()) overrides[k] = { ...v };
     return { spike: this._forceSpike, overrides };
   }
 
-  _clearTimers() {
-    clearInterval(this.timer); this.timer = null;
-    clearTimeout(this._hsTimer); this._hsTimer = null;
+  _clearTimers(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    if (this._hsTimer) clearTimeout(this._hsTimer);
+    this._hsTimer = null;
     for (const tid of this._ackTimers) clearTimeout(tid);
     this._ackTimers.clear();
   }
 
-  disconnect() {
+  disconnect(): void {
     this._clearTimers();
     if (!this.open) return;
     this.open = false;
     this.emit('closed');
   }
 }
-
-module.exports = { MockTransport };

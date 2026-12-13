@@ -5,11 +5,11 @@ const path = require('path');
 const vm = require('vm');
 const assert = require('assert');
 const { performance } = require('perf_hooks');
-const { MockTransport } = require('../src/transport');
-const { loadRates } = require('../src/prices');
-const { estimate, summarize } = require('../src/estimator');
-const { buildViewPayloads } = require('../src/mock-contract');
-const cfg = require('../src/config');
+const { MockTransport } = require('../out/src/transport');
+const { loadRates } = require('../out/src/prices');
+const { estimate, summarize } = require('../out/src/estimator');
+const { buildViewPayloads } = require('../out/src/mock-contract');
+const cfg = require('../out/src/config');
 
 function createMiniDom() {
   const byId = new Map();

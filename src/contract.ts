@@ -261,6 +261,11 @@ interface SliceOverride {
   killed?: boolean;
 }
 
+interface DemoState {
+  spike: boolean;
+  overrides: Record<string, SliceOverride>;
+}
+
 interface ViewState {
   history: HistoryPoint[];
   log: LogEntry[];

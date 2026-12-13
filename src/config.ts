@@ -1,5 +1,28 @@
 // All values here are MOCK placeholders. Replace with real data before quoting numbers.
-module.exports = {
+
+interface AnomalyConfig {
+  crossAzUsdHr?: number;
+  egressUsdHr?: number;
+  sliceUsdHr?: number;
+}
+
+interface ThrottleConfig {
+  quota_us: number;
+  period_us: number;
+}
+
+interface AppConfig {
+  tickMs: number;
+  hoursPerMonth: number;
+  volumeGiB: number;
+  energy: EnergyModel;
+  anomalies: AnomalyConfig;
+  protectedSlices: string[];
+  throttle: ThrottleConfig;
+  memoryHighBytes: number;
+}
+
+const config: AppConfig = {
   tickMs: 2000,            // mock telemetry cadence (design: 1-2 s)
   hoursPerMonth: 730,      // standard AWS billing hours/month for projections
   volumeGiB: 100,          // provisioned gp3 volume size used for the storage share
@@ -15,3 +38,7 @@ module.exports = {
   throttle: { quota_us: 20000, period_us: 100000 },   // 20% of one core
   memoryHighBytes: 268435456                          // 256 MiB
 };
+
+// CommonJS default keeps `require('./config')` returning the config object
+// directly, exactly as the pre-migration JavaScript module did.
+export = config;

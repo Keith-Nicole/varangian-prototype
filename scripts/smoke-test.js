@@ -1,15 +1,17 @@
 // Headless verification of transport framing, price loading, estimator/summary,
 // anomaly detection, live mock remediation mutations, and clean disconnect.
 const assert = require('assert');
-const path = require('path');
-const { execFileSync } = require('child_process');
-const { MockTransport } = require('../src/transport');
-const { loadRates } = require('../src/prices');
-const { estimate, summarize } = require('../src/estimator');
-const contract = require('../src/mock-contract');
-const cfg = require('../src/config');
+const { MockTransport } = require('../out/src/transport');
+const { loadRates } = require('../out/src/prices');
+const { estimate, summarize } = require('../out/src/estimator');
+const contract = require('../out/src/mock-contract');
+const cfg = require('../out/src/config');
+const { assertEstimatorParity } = require('./estimator-parity');
 
 (async () => {
+  // Guard: estimator/config output must match the pre-migration JS snapshot.
+  assertEstimatorParity();
+
   const t = new MockTransport({ tickMs: 35 });
   const msgs = [], acks = [];
   t.on('message', m => (m.jsonrpc ? acks : msgs).push(m));
@@ -109,15 +111,6 @@ const cfg = require('../src/config');
   }
   assert(!JSON.stringify(contract.buildRemediationEvent({ action: 'ThrottleCpu' })).includes('KillPid'),
     'KillPid is not part of the contract');
-
-  // Guard: the legacy estimator and config remain untouched.
-  let estimatorDirty = false;
-  try {
-    execFileSync('git', ['diff', '--quiet', '--', 'src/estimator.js', 'src/config.js'], {
-      cwd: path.join(__dirname, '..'), stdio: 'ignore'
-    });
-  } catch { estimatorDirty = true; }
-  assert(!estimatorDirty, 'src/estimator.js and src/config.js must remain unchanged');
 
   const bwBefore = baseSum.slices.find(s => s.slice === 'system.slice/batch-worker.service').usdHr;
 
