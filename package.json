@@ -7,14 +7,17 @@
   "engines": {
     "vscode": "^1.85.0"
   },
-  "main": "./extension.js",
+  "main": "./out/extension.js",
   "activationEvents": [
     "onStartupFinished"
   ],
   "scripts": {
-    "fixtures": "node scripts/generate-fixtures.js",
-    "test": "node scripts/smoke-test.js",
-    "test:ui": "node scripts/ui-render-test.js"
+    "build": "tsc -b",
+    "watch": "tsc -b --watch",
+    "clean": "tsc -b --clean",
+    "fixtures": "npm run build && node scripts/generate-fixtures.js",
+    "test": "npm run build && node scripts/smoke-test.js",
+    "test:ui": "npm run build && node scripts/ui-render-test.js"
   },
   "contributes": {
     "viewsContainers": {
@@ -108,6 +111,9 @@
     }
   },
   "devDependencies": {
-    "@vscode/codicons": "0.0.46-24"
+    "@types/node": "^20.19.43",
+    "@types/vscode": "1.85.0",
+    "@vscode/codicons": "0.0.46-24",
+    "typescript": "^5.9.3"
   }
 }

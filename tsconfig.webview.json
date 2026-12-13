@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ES2020",
+    "moduleResolution": "Node",
+    "rootDir": ".",
+    "outDir": "build/webview",
+    "composite": true,
+    "declaration": true,
+    "sourceMap": false,
+    "strict": true,
+    "noImplicitAny": true,
+    "noUncheckedIndexedAccess": false,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["media/**/*.ts", "media/**/*.d.ts", "src/contract.ts", "types/**/*.d.ts"],
+  "exclude": ["node_modules", "out", "build", "varangian-ext"]
+}

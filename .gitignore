@@ -4,3 +4,8 @@ varangian-ext/varangian-ext/
 
 # npm
 node_modules/
+
+# TypeScript build output
+out/
+build/
+*.tsbuildinfo
