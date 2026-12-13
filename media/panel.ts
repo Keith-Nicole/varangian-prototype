@@ -48,7 +48,7 @@
             <span>Top cost movers</span>
             <span class="pill" id="pn-anom-pill" role="status" aria-atomic="true">Nominal</span>
           </div>
-          <div class="banner" id="pn-anom" style="--tone:var(--warn);padding:6px 9px;margin-bottom:6px" hidden>
+          <div class="banner" id="pn-anom" style="--tone:var(--warn);padding:6px 9px" hidden>
             <div class="banner-left">
               ${UI.icon('alert', 'ic-sm')}
               <span class="truncate" id="pn-anom-txt"></span>
@@ -134,7 +134,7 @@
     if (warns.length) {
       el.anomPill.className = 'pill chip-warn';
       UI.setText(el.anomPill, `${warns.length} warning${warns.length > 1 ? 's' : ''}`);
-      UI.setText(el.anomTxt, `${warns[0].code}: ${warns[0].message}`);
+      UI.setHtml(el.anomTxt, `<span class="anom-code">${UI.esc(warns[0].code)}</span>: ${UI.esc(warns[0].message)}`);
     } else {
       el.anomPill.className = 'pill';
       UI.setText(el.anomPill, conn.state === 'connected' ? 'Nominal' : conn.state);

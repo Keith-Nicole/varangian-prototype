@@ -128,7 +128,7 @@
           </div>
         </div>
 
-        <div class="card" style="margin-bottom:12px">
+        <div class="card">
           <div class="card-title">
             <span>Cost burn timeline <span class="hint">60-tick window · hover to inspect</span></span>
             <span class="legend">${UI.legendHtml()} <span class="leg-item"><span class="swatch-anom"></span><span>Warning</span></span></span>
@@ -146,7 +146,7 @@
               <div id="ov-donut"></div>
               <div class="bar-list" id="ov-cats"></div>
             </div>
-            <div class="card-title" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border-subtle)"><span>AWS service breakdown</span></div>
+            <div class="card-title" style="margin-top:var(--gap);padding-top:var(--gap);border-top:1px solid var(--border-subtle)"><span>AWS service breakdown</span></div>
             <div class="bar-list" id="ov-svcs"></div>
           </div>
 
@@ -223,22 +223,22 @@
       <section id="sec-carbon" role="tabpanel" aria-labelledby="tab-carbon" hidden>
         <div class="grid-kpis">
           <div class="card">
-            <div class="card-title"><span>Carbon rate</span></div>
+            <div class="card-title"><span class="kpi-label">${UI.icon('cloud', 'label-ic')} Carbon rate</span></div>
             <div class="kpi-val num" id="cb-co2">0.0 gCO₂eq/hr</div>
             <div class="kpi-sub num" id="cb-co2-mo">0.0 kgCO₂eq/mo</div>
           </div>
           <div class="card">
-            <div class="card-title"><span>Water rate</span></div>
+            <div class="card-title"><span class="kpi-label">${UI.icon('beaker', 'label-ic')} Water rate</span></div>
             <div class="kpi-val num" id="cb-water">0.00 L/hr</div>
             <div class="kpi-sub num" id="cb-water-mo">0.0 L/mo</div>
           </div>
           <div class="card">
-            <div class="card-title"><span>Grid carbon intensity</span></div>
+            <div class="card-title"><span class="kpi-label">${UI.icon('graph', 'label-ic')} Grid carbon intensity</span></div>
             <div class="kpi-val num" id="cb-grid">—</div>
             <div class="kpi-sub" id="cb-src">environmental.source_label</div>
           </div>
           <div class="card">
-            <div class="card-title"><span>PUE · WUE · power envelope</span></div>
+            <div class="card-title"><span class="kpi-label">${UI.icon('flame', 'label-ic')} PUE <span class="dot-sep">·</span> ${UI.icon('beaker', 'label-ic')} WUE <span class="dot-sep">·</span> ${UI.icon('zap', 'label-ic')} Power envelope</span></div>
             <div class="kpi-val num" style="font-size:20px" id="cb-pue">—</div>
             <div class="kpi-sub num" id="cb-watts">—</div>
           </div>
@@ -451,7 +451,7 @@
       const tagCell = tr.querySelector('[data-role="tag"]');
       const tags: string[] = [UI.scopeChip(g.scope)];
       const gw = warnings.find(w => w.severity !== 'info' && w.slice && (w.slice === g.cgroup_path || w.slice.endsWith('/' + g.slice_name)));
-      if (gw) tags.push(`<span class="chip chip-warn"><span class="warn-dot"></span>${UI.esc(gw.code)}</span>`);
+      if (gw) tags.push(`<span class="anom-code">${UI.esc(gw.code)}</span>`);
       if (g.active_policy && g.active_policy.label) tags.push(`<span class="chip">${UI.esc(g.active_policy.label)}</span>`);
       UI.setHtml(tagCell, tags.join(' '));
       const action = tr.querySelector('[data-role="action"]');

@@ -46,7 +46,7 @@
     </div>
 
     <div class="card sb-hero">
-      <div class="card-title" style="margin-bottom:6px" title="Workload burn, direct attribution">
+      <div class="card-title" title="Workload burn, direct attribution">
         <span>Workload burn</span>
         <span class="hint">hourly · projected</span>
       </div>
@@ -76,7 +76,7 @@
       </div>
     </button>
 
-    <div class="card-title" style="margin:10px 2px 6px">
+    <div class="card-title">
       <span>Services &amp; cgroups</span>
       <span class="num muted" id="sb-count">0 slices</span>
     </div>
@@ -157,7 +157,7 @@
 
     const badges = card.querySelector('[data-role="badges"]');
     const tags: string[] = [UI.scopeChip(g.scope)];
-    if (sliceWarnings.length) tags.push(`<span class="chip chip-warn slice-chip" tabindex="0" role="note" title="${UI.esc(sliceWarnings[0].message)}" aria-label="${UI.esc(sliceWarnings[0].message)}"><span class="warn-dot"></span><span class="chip-label">${UI.esc(sliceWarnings[0].code)}</span></span>`);
+    if (sliceWarnings.length) tags.push(`<span class="anom-code slice-code" tabindex="0" role="note" title="${UI.esc(sliceWarnings[0].message)}" aria-label="${UI.esc(sliceWarnings[0].message)}">${UI.esc(sliceWarnings[0].code)}</span>`);
     if (g.active_policy && g.active_policy.label) tags.push(`<span class="chip slice-chip" tabindex="0" role="note" title="${UI.esc(g.active_policy.label)}" aria-label="${UI.esc(g.active_policy.label)}"><span class="chip-dot"></span><span class="chip-label">${UI.esc(g.active_policy.label)}</span></span>`);
     if (!g.remediable) tags.push(`<span class="chip slice-chip protected-chip" tabindex="0" role="note" title="Denylisted system slice (target_protected)" aria-label="Denylisted system slice (target_protected)">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
     const badgeHtml = tags.join('');
@@ -252,7 +252,7 @@
       const first = warnOnly[0];
       UI.setHidden(el.anom, !first);
       if (first) {
-        UI.setText(el.anomTitle, `${warnings.length} Warning${warnings.length > 1 ? 's' : ''}: ${first.code}`);
+        UI.setHtml(el.anomTitle, `${warnings.length} Warning${warnings.length > 1 ? 's' : ''}: <span class="anom-code">${UI.esc(first.code)}</span>`);
         UI.setText(el.anomSub, first.message || '');
       }
 

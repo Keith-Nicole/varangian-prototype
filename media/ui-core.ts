@@ -7,14 +7,15 @@
   const CAT_COL: Record<CatKey, string> = { compute: '--cat-1', memory: '--cat-2', storage: '--cat-3', network: '--cat-4' };
   const SVC_COL: Record<string, string> = {
     AmazonEC2: '--cat-1', AmazonEBS: '--cat-3', AmazonEFS: '--cat-3',
-    AmazonRDS: '--cat-2', AmazonElastiCache: '--cat-2', AmazonS3: '--cat-4',
-    AmazonDynamoDB: '--cat-4', CrossAZTransfer: '--cat-4', PublicInternetEgress: '--cat-4'
+    AmazonRDS: '--cat-2', AmazonElastiCache: '--cat-2', AmazonS3: '--cat-3',
+    AmazonDynamoDB: '--cat-3', CrossAZTransfer: '--cat-4', PublicInternetEgress: '--cat-4'
   };
 
   // Codicon glyph names (font bundled in media/codicon.ttf).
   const CODI: Record<string, string> = {
-    shield: 'shield', zap: 'zap', alert: 'warning', server: 'server',
-    leaf: 'globe', droplet: 'beaker', pause: 'debug-pause', play: 'play',
+    shield: 'shield', zap: 'zap', alert: 'warning', info: 'info', server: 'server',
+    leaf: 'globe', droplet: 'beaker', beaker: 'beaker', cloud: 'cloud', graph: 'graph',
+    pause: 'debug-pause', play: 'play',
     sliders: 'settings-gear', chevron: 'chevron-right', search: 'search',
     external: 'link-external', plug: 'plug', disconnect: 'debug-disconnect',
     flame: 'flame', reset: 'refresh', activity: 'pulse', lock: 'lock'
@@ -57,6 +58,7 @@
     return (warnings || []).slice(0, max).map(w => {
       const sev = w.severity === 'info' ? 'info' : 'warn';
       return `<div class="notice notice-${sev}" data-warning-code="${esc(w.code)}" role="note">
+        ${icon(sev === 'info' ? 'info' : 'alert', 'ic-sm')}
         <span class="notice-code">${esc(w.code || 'WARNING')}</span>
         <span class="notice-msg">${esc(w.message || '')}</span>
       </div>`;
@@ -156,8 +158,8 @@
   let palCache: PaletteCache = { key: '', pal: null, probe: null };
   function resolvePalette(): Palette {
     const fallback: Palette = {
-      compute: '#5b9dd9', memory: '#7f9fc4', storage: '#8a97a6', network: '#6b7280',
-      err: '#e5484d', warn: '#d7a54a', border: 'rgba(148,163,184,0.18)', muted: '#8b949e', fg: '#e6edf3'
+      compute: 'steelblue', memory: 'seagreen', storage: 'peru', network: 'purple',
+      err: 'crimson', warn: 'goldenrod', border: 'silver', muted: 'gray', fg: 'white'
     };
     if (typeof document === 'undefined' || !document.documentElement || typeof getComputedStyle === 'undefined') return fallback;
     const root = getComputedStyle(document.documentElement);
