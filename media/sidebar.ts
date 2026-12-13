@@ -1,13 +1,16 @@
 // Activity Bar Sidebar Webview — FinOps Control Center (contract v1.0, surgical DOM updates).
 (function () {
+  // DOM boundary: static ids below come from the template; a missing node is a
+  // wiring bug that should fail loudly (the pre-migration code did the same).
+  const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
   const vscode = acquireVsCodeApi();
   const UI = window.VarangianUI;
-  const app = document.getElementById('app');
+  const app = $('app');
 
-  let S = null;
+  let S: ViewUpdate | null = null;
   let demoOpen = false;
-  const expanded = new Set();
-  const cardMap = new Map();
+  const expanded = new Set<string | undefined>();
+  const cardMap = new Map<string, HTMLDivElement>();
 
   app.innerHTML = `
     <div class="sb-head">
@@ -86,7 +89,6 @@
     </div>
   `;
 
-  const $ = id => document.getElementById(id);
   const el = {
     host: $('sb-host'), conn: $('sb-conn'), offline: $('sb-offline'), offlineTitle: $('sb-offline-title'),
     dot: $('sb-dot'), statusTxt: $('sb-status-txt'), warn: $('sb-warn'), warnN: $('sb-warn-n'),
@@ -99,8 +101,8 @@
     overhead: $('sb-overhead'), mode: $('sb-mode')
   };
 
-  function catOf(categories) {
-    const c = categories || {};
+  function catOf(categories: Partial<CategoryTotals> | undefined): CatValues {
+    const c: Partial<CategoryTotals> = categories || {};
     return {
       compute: c.compute_usd_hr || 0,
       memory: c.memory_usd_hr || 0,
@@ -109,9 +111,9 @@
     };
   }
 
-  function cardKey(g) { return g.cgroup_path || g.cgroup_id || g.slice_name; }
+  function cardKey(g: Slice): string { return g.cgroup_path || g.cgroup_id || g.slice_name; }
 
-  function makeCard(g) {
+  function makeCard(g: Slice): HTMLDivElement {
     const key = cardKey(g);
     const div = document.createElement('div');
     div.className = 'slice-card';
@@ -135,7 +137,7 @@
     return div;
   }
 
-  function patchCard(card, g, snapshot, total) {
+  function patchCard(card: HTMLDivElement, g: Slice, snapshot: CostSnapshot, total: number): void {
     const key = cardKey(g);
     const isOpen = expanded.has(key);
     const system = g.scope === 'system';
@@ -154,7 +156,7 @@
     if (barWrap) barWrap.setAttribute('title', `${g.slice_name} — ${split}`);
 
     const badges = card.querySelector('[data-role="badges"]');
-    const tags = [UI.scopeChip(g.scope)];
+    const tags: string[] = [UI.scopeChip(g.scope)];
     if (sliceWarnings.length) tags.push(`<span class="chip chip-warn slice-chip" tabindex="0" role="note" title="${UI.esc(sliceWarnings[0].message)}" aria-label="${UI.esc(sliceWarnings[0].message)}"><span class="warn-dot"></span><span class="chip-label">${UI.esc(sliceWarnings[0].code)}</span></span>`);
     if (g.active_policy && g.active_policy.label) tags.push(`<span class="chip slice-chip" tabindex="0" role="note" title="${UI.esc(g.active_policy.label)}" aria-label="${UI.esc(g.active_policy.label)}"><span class="chip-dot"></span><span class="chip-label">${UI.esc(g.active_policy.label)}</span></span>`);
     if (!g.remediable) tags.push(`<span class="chip slice-chip protected-chip" tabindex="0" role="note" title="Denylisted system slice (target_protected)" aria-label="Denylisted system slice (target_protected)">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
@@ -186,17 +188,20 @@
     }
   }
 
-  function patch() {
+  function patch(): void {
     if (!S) return;
     const t0 = UI.nowMs();
     const hb = S.host_banner;
     const snap = S.cost_snapshot;
-    const totals = (snap && snap.totals) || {};
-    const work = totals.workloads_only || {};
-    const env = totals.environmental || {};
-    const recon = totals.host_reconciliation || {};
-    const conn = (snap && snap.connection) || { state: S.connected ? 'connected' : 'disconnected' };
-    const warnings = (snap && snap.warnings) || [];
+    const totals: Partial<Totals> = (snap && snap.totals) || {};
+    const work: Partial<CostTotals> = totals.workloads_only || {};
+    const env: Partial<EnvironmentalTotals> = totals.environmental || {};
+    const recon: Partial<HostReconciliation> = totals.host_reconciliation || {};
+    const conn: Connection = (snap && snap.connection) || {
+      state: S.connected ? 'connected' : 'disconnected',
+      retry_in_ms: null, dropped_frames: 0, malformed_lines: 0, seq_gaps: 0
+    };
+    const warnings: Warning[] = (snap && snap.warnings) || [];
     const warnOnly = warnings.filter(w => w.severity !== 'info');
     const warnCount = warnings.length;
 
@@ -225,7 +230,7 @@
       UI.setText(el.spikeLbl, demoSpike ? 'Stop Cross-AZ Spike' : 'Inject Cross-AZ Spike');
     }
 
-    const health = [];
+    const health: string[] = [];
     if (conn.dropped_frames) health.push(`${conn.dropped_frames} dropped`);
     if (conn.malformed_lines) health.push(`${conn.malformed_lines} malformed`);
     if (conn.seq_gaps) health.push(`${conn.seq_gaps} seq gaps`);
@@ -251,7 +256,7 @@
         UI.setText(el.anomSub, first.message || '');
       }
 
-      const seen = new Set();
+      const seen = new Set<string>();
       for (const g of slices) {
         const key = cardKey(g);
         seen.add(key);
@@ -270,8 +275,8 @@
     UI.setText(el.mode, S.is_mock ? 'Mock' : 'SSH');
   }
 
-  document.addEventListener('click', e => {
-    const t = e.target;
+  document.addEventListener('click', (e: MouseEvent) => {
+    const t = e.target as Element | null;
     if (!t || !t.closest) return;
     if (t.closest('#sb-open') || t.closest('#sb-anom') || t.closest('#sb-warn')) {
       vscode.postMessage({ type: 'openConsole', tab: 'overview' });
@@ -292,8 +297,8 @@
       demoOpen = false;
       UI.setHidden(el.demoPop, true);
     } else {
-      const rem = t.closest('[data-remediate]');
-      const tog = t.closest('[data-toggle]');
+      const rem = t.closest('[data-remediate]') as HTMLElement | null;
+      const tog = t.closest('[data-toggle]') as HTMLElement | null;
       if (rem) vscode.postMessage({ type: 'remediate', slice: rem.dataset.remediate });
       else if (tog) {
         const key = tog.dataset.toggle;
@@ -303,7 +308,7 @@
     }
   });
 
-  window.addEventListener('message', e => {
+  window.addEventListener('message', (e: MessageEvent<ViewUpdate | undefined>) => {
     const msg = e.data;
     if (!msg || !UI.checkSchema(msg)) return;
     S = msg;

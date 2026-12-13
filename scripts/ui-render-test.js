@@ -1,5 +1,5 @@
 // Headless verification & overhead benchmark for all 3 Webviews (Dashboard, Sidebar, Bottom Panel).
-// Runs media/ui-core.js + each view script against a minimal zero-dep DOM stub with real fixtures.
+// Runs compiled media/ui-core.js + each view script against a minimal zero-dep DOM stub with real fixtures.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -178,8 +178,8 @@ function mountView(scriptFile) {
   };
   ctx.window.document = dom.document;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../media/ui-core.js'), 'utf8'), ctx);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../media', scriptFile), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../build/webview/media/ui-core.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../build/webview/media', scriptFile), 'utf8'), ctx);
   assert(posted.some(m => m.type === 'ready'), `${scriptFile} must post ready on mount`);
   return { dom, posted };
 }

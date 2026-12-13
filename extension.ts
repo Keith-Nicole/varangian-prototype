@@ -83,6 +83,11 @@ let ext: vscode.ExtensionContext;
 let shellTemplate = '';
 let paintTimer: NodeJS.Timeout | null = null;
 let lastDashboardTab: DashboardTab = 'overview';
+const WEBVIEW_OUT = path.join('build', 'webview', 'media');
+const webviewRoots = (): vscode.Uri[] => [
+  vscode.Uri.file(path.join(ext.extensionPath, 'media')),
+  vscode.Uri.file(path.join(ext.extensionPath, WEBVIEW_OUT))
+];
 const lineDeco: Record<EditorState, vscode.TextEditorDecorationType> = {} as Record<EditorState, vscode.TextEditorDecorationType>;
 
 const STATE_STYLE: Record<EditorState, { fg: string; border: string }> = {
@@ -319,13 +324,15 @@ async function remediate(arg?: string | RemediateArg): Promise<void> {
 function renderShell(webview: vscode.Webview, view: string, scriptFile: string): string {
   const nonce = crypto.randomBytes(16).toString('base64');
   const mediaUri = (file: string) => webview.asWebviewUri(vscode.Uri.file(path.join(ext.extensionPath, 'media', file)));
+  // Views are compiled from media/*.ts into the webview build folder.
+  const viewUri = (file: string) => webview.asWebviewUri(vscode.Uri.file(path.join(ext.extensionPath, WEBVIEW_OUT, file)));
   return shellTemplate
     .split('{{nonce}}').join(nonce)
     .split('{{csp}}').join(webview.cspSource)
     .split('{{view}}').join(view)
     .split('{{themeUri}}').join(String(mediaUri('theme.css')))
-    .split('{{coreUri}}').join(String(mediaUri('ui-core.js')))
-    .split('{{scriptUri}}').join(String(mediaUri(scriptFile)));
+    .split('{{coreUri}}').join(String(viewUri('ui-core.js')))
+    .split('{{scriptUri}}').join(String(viewUri(scriptFile)));
 }
 
 function handleWebviewMsg(m: WebviewToHostMessage | undefined, replyFn: () => void): void {
@@ -360,7 +367,7 @@ class LazyWebviewProvider {
     this._view = webviewView;
     webviewView.webview.options = {
       enableScripts: true,
-      localResourceRoots: [vscode.Uri.file(path.join(ext.extensionPath, 'media'))]
+      localResourceRoots: webviewRoots()
     };
     webviewView.webview.html = renderShell(webviewView.webview, this.viewName, this.scriptFile);
     webviewView.webview.onDidReceiveMessage((m: unknown) => handleWebviewMsg(m as WebviewToHostMessage | undefined, () => this.post()));
@@ -393,7 +400,7 @@ function openConsole(tab?: DashboardTab): void {
   panel = vscode.window.createWebviewPanel(
     'varangianConsole', 'Varangian: FinOps Studio',
     { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false },
-    { enableScripts: true, localResourceRoots: [vscode.Uri.file(path.join(ext.extensionPath, 'media'))] }
+    { enableScripts: true, localResourceRoots: webviewRoots() }
   );
   panel.webview.html = renderShell(panel.webview, 'dashboard', 'dashboard.js');
   panel.webview.onDidReceiveMessage((m: unknown) => handleWebviewMsg(m as WebviewToHostMessage | undefined, () => {

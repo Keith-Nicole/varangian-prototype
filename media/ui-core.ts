@@ -1,18 +1,18 @@
 // Shared zero-build UI kit for Project Varangian (Dashboard, Sidebar, Bottom Panel).
-(function (root) {
+(function (root: { VarangianUI: VarangianUI }) {
   const SCHEMA_VERSION = '1.0';
   let schemaWarned = false;
-  const CAT_KEYS = ['compute', 'memory', 'storage', 'network'];
-  const CAT_LABEL = { compute: 'Compute', memory: 'Memory', storage: 'Storage', network: 'Network' };
-  const CAT_COL = { compute: '--cat-1', memory: '--cat-2', storage: '--cat-3', network: '--cat-4' };
-  const SVC_COL = {
+  const CAT_KEYS: CatKey[] = ['compute', 'memory', 'storage', 'network'];
+  const CAT_LABEL: Record<CatKey, string> = { compute: 'Compute', memory: 'Memory', storage: 'Storage', network: 'Network' };
+  const CAT_COL: Record<CatKey, string> = { compute: '--cat-1', memory: '--cat-2', storage: '--cat-3', network: '--cat-4' };
+  const SVC_COL: Record<string, string> = {
     AmazonEC2: '--cat-1', AmazonEBS: '--cat-3', AmazonEFS: '--cat-3',
     AmazonRDS: '--cat-2', AmazonElastiCache: '--cat-2', AmazonS3: '--cat-4',
     AmazonDynamoDB: '--cat-4', CrossAZTransfer: '--cat-4', PublicInternetEgress: '--cat-4'
   };
 
   // Codicon glyph names (font bundled in media/codicon.ttf).
-  const CODI = {
+  const CODI: Record<string, string> = {
     shield: 'shield', zap: 'zap', alert: 'warning', server: 'server',
     leaf: 'globe', droplet: 'beaker', pause: 'debug-pause', play: 'play',
     sliders: 'settings-gear', chevron: 'chevron-right', search: 'search',
@@ -20,24 +20,25 @@
     flame: 'flame', reset: 'refresh', activity: 'pulse', lock: 'lock'
   };
 
-  const icon = (name, cls = '') =>
+  const icon = (name: string, cls = '') =>
     `<span class="codicon codicon-${CODI[name] || 'circle-filled'} ic ${cls}" aria-hidden="true"></span>`;
 
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const usdHr = n => '$' + Number(n || 0).toFixed(4);
-  const usdDay = n => '$' + Number(n || 0).toFixed(2);
-  const usdMo = n => '$' + Number(n || 0).toFixed(2);
-  const pct = (part, tot) => tot > 0 ? ((part / tot) * 100).toFixed(1) + '%' : '0.0%';
-  const fb = n => n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' GB'
+  const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+  const esc = (s: unknown) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ESC[c] ?? c);
+  const usdHr = (n: unknown) => '$' + Number(n || 0).toFixed(4);
+  const usdDay = (n: unknown) => '$' + Number(n || 0).toFixed(2);
+  const usdMo = (n: unknown) => '$' + Number(n || 0).toFixed(2);
+  const pct = (part: number, tot: number) => tot > 0 ? ((part / tot) * 100).toFixed(1) + '%' : '0.0%';
+  const fb = (n: number) => n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' GB'
     : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB'
     : n >= 1024 ? (n / 1024).toFixed(1) + ' KB' : Math.round(n || 0) + ' B';
-  const clock = ms => ms ? new Date(ms).toISOString().slice(11, 19) : '--:--:--';
-  const shortSlice = s => String(s || '').replace(/^system\.slice\//, '');
-  const fmtBytes = b => b >= 1024 ? (b / 1024).toFixed(1) + ' KB' : Math.round(b || 0) + ' B';
+  const clock = (ms?: number) => ms ? new Date(ms).toISOString().slice(11, 19) : '--:--:--';
+  const shortSlice = (s: unknown) => String(s || '').replace(/^system\.slice\//, '');
+  const fmtBytes = (b: number) => b >= 1024 ? (b / 1024).toFixed(1) + ' KB' : Math.round(b || 0) + ' B';
   const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 
   // Views consume only contract v1.0. Warn once if the engine ships another version.
-  function checkSchema(msg) {
+  function checkSchema(msg: { schema_version?: string } | null | undefined): boolean {
     if (!msg || msg.schema_version === SCHEMA_VERSION) return true;
     if (!schemaWarned) {
       schemaWarned = true;
@@ -46,13 +47,13 @@
     return false;
   }
 
-  function scopeChip(scope) {
+  function scopeChip(scope: string): string {
     const s = scope === 'system' ? 'system' : 'workload';
     const label = s === 'system' ? 'system' : 'workload';
     return `<span class="chip scope-chip scope-${s}" title="Scope: ${label}" aria-label="Scope: ${label}">${label}</span>`;
   }
 
-  function warningNotices(warnings, max = 5) {
+  function warningNotices(warnings: Warning[], max = 5): string {
     return (warnings || []).slice(0, max).map(w => {
       const sev = w.severity === 'info' ? 'info' : 'warn';
       return `<div class="notice notice-${sev}" data-warning-code="${esc(w.code)}" role="note">
@@ -63,28 +64,28 @@
   }
 
   // Surgical DOM helpers: write only when values change to avoid layout thrashing.
-  function setText(el, val) {
+  function setText(el: UiElement | null | undefined, val: unknown): void {
     if (!el) return;
     const s = String(val);
     if (el.textContent !== s) el.textContent = s;
   }
-  function setWidth(el, pctVal) {
-    if (!el) return;
+  function setWidth(el: UiElement | null | undefined, pctVal: number): void {
+    if (!el || !el.style) return;
     const w = Math.max(0, Math.min(100, pctVal)).toFixed(2) + '%';
     if (el.style.width !== w) el.style.width = w;
   }
-  function setHidden(el, flag) {
+  function setHidden(el: UiElement | null | undefined, flag: unknown): void {
     if (!el) return;
     const h = !!flag;
     if (el.hidden !== h) el.hidden = h;
   }
-  function setHtml(el, html) {
+  function setHtml(el: UiElement | null | undefined, html: string): void {
     if (!el || el._lastHtml === html) return;
     el._lastHtml = html;
     el.innerHTML = html;
   }
 
-  function stackHtml(cat, total, large = false) {
+  function stackHtml(cat: CatValues, total: number, large = false): string {
     const segs = CAT_KEYS.map(k => {
       const w = total > 0 ? (cat[k] / total) * 100 : 0;
       return `<div class="stack-seg" data-cat="${k}" style="width:${w.toFixed(2)}%;background:var(${CAT_COL[k]})"></div>`;
@@ -92,36 +93,36 @@
     return `<div class="stack ${large ? 'stack-lg' : ''}">${segs}</div>`;
   }
 
-  function patchStack(el, cat, total) {
+  function patchStack(el: UiElement | null | undefined, cat: CatValues, total: number): void {
     if (!el) return;
     for (const k of CAT_KEYS) {
-      const seg = el.querySelector && el.querySelector(`[data-cat="${k}"]`);
+      const seg = el.querySelector(`[data-cat="${k}"]`);
       if (seg) setWidth(seg, total > 0 ? (cat[k] / total) * 100 : 0);
     }
   }
 
-  function legendHtml() {
+  function legendHtml(): string {
     return CAT_KEYS.map(k =>
       `<span class="leg-item"><span class="swatch" style="background:var(${CAT_COL[k]})"></span><span>${CAT_LABEL[k]}</span></span>`
     ).join('');
   }
 
-  function svcTagHtml(name) {
+  function svcTagHtml(name: string): string {
     const c = SVC_COL[name] || '--cat-1';
     return `<span class="svc-tag" style="--tone:var(${c})">${esc(name)}</span>`;
   }
 
-  function overrideLabel(ov) {
+  function overrideLabel(ov: SliceOverride | null | undefined): string {
     if (!ov) return '';
     if (ov.killed) return 'Killed';
-    const parts = [];
+    const parts: string[] = [];
     if (ov.cpuCapRatio != null) parts.push(`CPU ${Math.round(ov.cpuCapRatio * 100)}%`);
     if (ov.memHighBytes != null) parts.push(`MEM ${Math.round(ov.memHighBytes / 1048576)} MiB`);
     return parts.join(' · ');
   }
 
   // Lightweight inline SVG donut chart (zero external deps, crisp at all DPIs).
-  function donutSvg(items, total, centerVal, centerSub) {
+  function donutSvg(items: { value: number; color: string }[], total: number, centerVal: string, centerSub: string): string {
     const r = 39, cx = 53, cy = 53, circ = 2 * Math.PI * r;
     let offset = 0;
     const rings = items.map(it => {
@@ -139,12 +140,22 @@
     </svg>`;
   }
 
+  interface Palette {
+    compute: string; memory: string; storage: string; network: string;
+    err: string; warn: string; border: string; muted: string; fg: string;
+  }
+  interface PaletteCache {
+    key: string;
+    pal: Palette | null;
+    probe: HTMLElement | null;
+  }
+
   // Resolve CSS theme colours once per theme for High-DPI <canvas>.
   // Custom properties may hold var()/color-mix() token streams that canvas cannot
   // parse, so resolve them through a hidden probe's computed colour instead.
-  let palCache = { key: '', pal: null, probe: null };
-  function resolvePalette() {
-    const fallback = {
+  let palCache: PaletteCache = { key: '', pal: null, probe: null };
+  function resolvePalette(): Palette {
+    const fallback: Palette = {
       compute: '#5b9dd9', memory: '#7f9fc4', storage: '#8a97a6', network: '#6b7280',
       err: '#e5484d', warn: '#d7a54a', border: 'rgba(148,163,184,0.18)', muted: '#8b949e', fg: '#e6edf3'
     };
@@ -161,12 +172,12 @@
       probe.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none';
       (document.body || document.documentElement).appendChild(probe);
     }
-    const read = (v, fbVal) => {
+    const read = (v: string, fbVal: string) => {
       probe.style.color = `var(${v}, ${fbVal})`;
       const c = getComputedStyle(probe).color;
       return c && c !== 'rgba(0, 0, 0, 0)' ? c : fbVal;
     };
-    const pal = {
+    const pal: Palette = {
       compute: read('--cat-1', fallback.compute),
       memory: read('--cat-2', fallback.memory),
       storage: read('--cat-3', fallback.storage),
@@ -182,7 +193,11 @@
   }
 
   // High-DPI streaming stacked bar timeline with a subtle anomaly marker & hover crosshair.
-  function drawTimeline(canvas, history, opts = {}) {
+  function drawTimeline(
+    canvas: HTMLCanvasElement | null | undefined,
+    history: HistoryPoint[],
+    opts: { slots?: number; width?: number; height?: number; hoverIdx?: number } = {}
+  ): void {
     if (!canvas || typeof canvas.getContext !== 'function') return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -275,10 +290,15 @@
     ctx.restore();
   }
 
-  function bindChartHover(canvas, tooltipEl, getHistory, onChange) {
+  function bindChartHover(
+    canvas: HTMLCanvasElement | null | undefined,
+    tooltipEl: UiElement | null | undefined,
+    getHistory: () => HistoryPoint[],
+    onChange: (idx: number) => void
+  ): void {
     if (!canvas || typeof canvas.addEventListener !== 'function') return;
     const slots = 60, padL = 52, padR = 8;
-    canvas.addEventListener('mousemove', e => {
+    canvas.addEventListener('mousemove', (e: MouseEvent) => {
       const H = getHistory();
       if (!H.length || typeof canvas.getBoundingClientRect !== 'function') return;
       const rect = canvas.getBoundingClientRect();
@@ -316,4 +336,7 @@
     setText, setWidth, setHidden, setHtml, stackHtml, patchStack, legendHtml, svcTagHtml,
     overrideLabel, donutSvg, drawTimeline, bindChartHover
   };
-})(typeof window !== 'undefined' ? window : globalThis);
+})(typeof window !== 'undefined'
+  ? window
+  // DOM boundary: the vm-based UI test exposes the same shape through globalThis.
+  : (globalThis as unknown as { VarangianUI: VarangianUI }));

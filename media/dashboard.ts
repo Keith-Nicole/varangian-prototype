@@ -1,18 +1,21 @@
 // Full Dashboard Webview — Project Varangian FinOps Studio (contract v1.0, surgical DOM + Canvas).
 (function () {
+  // DOM boundary: static ids below come from the template; a missing node is a
+  // wiring bug that should fail loudly (the pre-migration code did the same).
+  const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
   const vscode = acquireVsCodeApi();
   const UI = window.VarangianUI;
-  const app = document.getElementById('app');
+  const app = $('app');
 
-  const TABS = [
+  const TABS: [DashboardTab, string][] = [
     ['overview', 'Cost Overview'],
     ['processes', 'Live Processes'],
     ['carbon', 'Carbon & Water'],
     ['remediation', 'Remediation & Audit']
   ];
 
-  let S = null;
-  let activeTab = 'overview';
+  let S: ViewUpdate | null = null;
+  let activeTab: DashboardTab = 'overview';
   let paused = false;
   let demoOpen = false;
   let hoverIdx = -1;
@@ -20,8 +23,8 @@
   let sortKey = 'usd';
   let sortDir = -1;
   let costMode = 'direct';
-  let selectedProcessKey = null;
-  const sliceRowMap = new Map();
+  let selectedProcessKey: string | null = null;
+  const sliceRowMap = new Map<string, HTMLTableRowElement>();
 
   const AMORTIZED_TIP = 'Amortized spreads the full provisioned host rate across workload rows. On a quiet host a 1% CPU process can therefore show close to the full host rate.';
 
@@ -287,7 +290,6 @@
     </footer>
   `;
 
-  const $ = id => document.getElementById(id);
   const el = {
     host: $('db-host'), pricing: $('db-pricing'), dot: $('db-dot'), statusTxt: $('db-status-txt'),
     health: $('db-health'), warn: $('db-warn'), warnN: $('db-warn-n'),
@@ -296,18 +298,18 @@
     badgeAnom: $('badge-anom'), badgeProcs: $('badge-procs'), badgeRemed: $('badge-remed'),
     demoWrap: $('db-demo-wrap'), demoBtn: $('db-demo-btn'), demoPop: $('db-demo-pop'),
     demoSpike: $('db-demo-spike'), spikeLbl: $('db-spike-lbl'), connLbl: $('db-conn-lbl'),
-    canvas: $('db-canvas'), tip: $('db-tip'), overhead: $('db-overhead'),
+    canvas: $<HTMLCanvasElement>('db-canvas'), tip: $('db-tip'), overhead: $('db-overhead'),
     ovAnoms: $('ov-anomalies'), ovDonut: $('ov-donut'), ovCats: $('ov-cats'),
     ovSvcs: $('ov-svcs'), ovSlices: $('ov-slices'), ovRecon: $('ov-recon'),
     ovSystem: $('ov-system'), ovCostHead: $('ov-cost-head'), ovRates: $('ov-rates'), ovRatesLabel: $('ov-rates-label'),
-    prSearch: $('pr-search'), prCount: $('pr-count'), prTs: $('pr-ts'), prBody: $('pr-body'), prCostHead: $('pr-cost-head'),
+    prSearch: $<HTMLInputElement>('pr-search'), prCount: $('pr-count'), prTs: $('pr-ts'), prBody: $('pr-body'), prCostHead: $('pr-cost-head'),
     cbCo2: $('cb-co2'), cbCo2Mo: $('cb-co2-mo'), cbWater: $('cb-water'), cbWaterMo: $('cb-water-mo'),
     cbGrid: $('cb-grid'), cbSrc: $('cb-src'), cbPue: $('cb-pue'), cbWatts: $('cb-watts'), cbBody: $('cb-body'),
     rmReset: $('rm-reset'), rmSlices: $('rm-slices'), rmLog: $('rm-log')
   };
 
-  function catOf(categories) {
-    const c = categories || {};
+  function catOf(categories: Partial<CategoryTotals> | undefined): CatValues {
+    const c: Partial<CategoryTotals> = categories || {};
     return {
       compute: c.compute_usd_hr || 0,
       memory: c.memory_usd_hr || 0,
@@ -316,10 +318,16 @@
     };
   }
 
-  function rateOf(g) { return costMode === 'amortized' ? g.amortized_usd_hr : g.direct_usd_hr; }
-  function costLabel() { return costMode === 'amortized' ? 'Amortized (host share)' : 'Direct /hr'; }
+  function rateOf(g: { direct_usd_hr: number; amortized_usd_hr: number }): number {
+    return costMode === 'amortized' ? g.amortized_usd_hr : g.direct_usd_hr;
+  }
+  function costLabel(): string { return costMode === 'amortized' ? 'Amortized (host share)' : 'Direct /hr'; }
 
-  function setTab(next) {
+  function isTab(v: string | null | undefined): v is DashboardTab {
+    return v === 'overview' || v === 'processes' || v === 'carbon' || v === 'remediation';
+  }
+
+  function setTab(next: DashboardTab): void {
     if (!TABS.some(([k]) => k === next)) return;
     activeTab = next;
     for (const [k] of TABS) {
@@ -332,7 +340,7 @@
     patch();
   }
 
-  function makeSliceRow(g) {
+  function makeSliceRow(g: Slice): HTMLTableRowElement {
     const key = g.cgroup_path || g.cgroup_id;
     const tr = document.createElement('tr');
     tr.dataset.cgroupPath = key;
@@ -346,12 +354,13 @@
     return tr;
   }
 
-  function patchOverview(snap, hb) {
-    const t = snap.totals || {};
-    const work = t.workloads_only || {};
-    const sys = t.system_overhead || {};
-    const recon = t.host_reconciliation || {};
-    const env = t.environmental || {};
+  function patchOverview(snap: CostSnapshot, hb: HostBanner | null): void {
+    if (!S) return;
+    const t = snap.totals;
+    const work: Partial<CostTotals> = t.workloads_only || {};
+    const sys: Partial<CostTotals> = t.system_overhead || {};
+    const recon: Partial<HostReconciliation> = t.host_reconciliation || {};
+    const env: Partial<EnvironmentalTotals> = t.environmental || {};
     const slices = snap.slices || [];
     const warnings = snap.warnings || [];
 
@@ -385,7 +394,7 @@
       const cat = catOf(top.categories);
       const domCat = UI.CAT_KEYS.slice().sort((a, b) => cat[b] - cat[a])[0];
       UI.setText($('kpi-top-slice'), top.slice_name);
-      UI.setText($('kpi-top-share'), UI.pct(top.direct_usd_hr, work.direct_usd_hr) + ' of workload');
+      UI.setText($('kpi-top-share'), UI.pct(top.direct_usd_hr, work.direct_usd_hr || 0) + ' of workload');
       UI.setText($('kpi-top-val'), UI.usdHr(top.direct_usd_hr) + '/hr');
       UI.setText($('kpi-top-cat'), `Driven by ${UI.CAT_LABEL[domCat]}`);
     } else {
@@ -397,14 +406,15 @@
     UI.setText($('kpi-water'), Number(env.water_liters_hr || 0).toFixed(2) + ' L/hr water');
     UI.setText($('kpi-pids'), `${(snap.processes || []).length} processes`);
 
-    const history = (S.view_state && S.view_state.history) || [];
+    const history = S.view_state.history || [];
     UI.drawTimeline(el.canvas, history, { hoverIdx, height: 168 });
 
     const cat = catOf(work);
     const catItems = UI.CAT_KEYS.map(k => ({ key: k, label: UI.CAT_LABEL[k], value: cat[k], color: UI.CAT_COL[k] }));
-    UI.setHtml(el.ovDonut, UI.donutSvg(catItems, work.direct_usd_hr, UI.usdHr(work.direct_usd_hr), '/hr'));
+    const totalHr = work.direct_usd_hr || 0;
+    UI.setHtml(el.ovDonut, UI.donutSvg(catItems, totalHr, UI.usdHr(work.direct_usd_hr), '/hr'));
     UI.setHtml(el.ovCats, catItems.map(it => {
-      const w = work.direct_usd_hr > 0 ? (it.value / work.direct_usd_hr) * 100 : 0;
+      const w = totalHr > 0 ? (it.value / totalHr) * 100 : 0;
       return `<div class="bar-row">
         <div class="bar-meta"><span><span class="swatch" style="background:var(${it.color});margin-right:6px"></span>${it.label}</span><span class="num">${UI.usdHr(it.value)} <span class="muted">(${w.toFixed(0)}%)</span></span></div>
         <div class="bar-track"><div class="bar-fill" style="width:${w.toFixed(1)}%;background:var(${it.color})"></div></div>
@@ -425,7 +435,7 @@
     const label = costLabel();
     UI.setText(el.ovCostHead, label);
     const totalCost = slices.reduce((a, g) => a + rateOf(g), 0);
-    const seen = new Set();
+    const seen = new Set<string>();
     for (const g of slices) {
       const key = g.cgroup_path || g.cgroup_id;
       seen.add(key);
@@ -439,7 +449,7 @@
       const barWrap = tr.querySelector('[data-role="bar"]');
       if (barWrap) barWrap.setAttribute('title', split);
       const tagCell = tr.querySelector('[data-role="tag"]');
-      const tags = [UI.scopeChip(g.scope)];
+      const tags: string[] = [UI.scopeChip(g.scope)];
       const gw = warnings.find(w => w.severity !== 'info' && w.slice && (w.slice === g.cgroup_path || w.slice.endsWith('/' + g.slice_name)));
       if (gw) tags.push(`<span class="chip chip-warn"><span class="warn-dot"></span>${UI.esc(gw.code)}</span>`);
       if (g.active_policy && g.active_policy.label) tags.push(`<span class="chip">${UI.esc(g.active_policy.label)}</span>`);
@@ -458,15 +468,15 @@
       if (!seen.has(k)) { tr.remove(); sliceRowMap.delete(k); }
     }
 
-    const units = (hb && hb.pricing_meta && hb.pricing_meta.unit_rates) || {};
+    const units: Partial<UnitRates> = (hb && hb.pricing_meta && hb.pricing_meta.unit_rates) || {};
     UI.setText(el.ovRatesLabel, hb && hb.is_placeholder ? 'Rates used (mock)' : 'Rates used');
     UI.setHtml(el.ovRates, Object.entries(units).map(([k, v]) =>
       `<tr><td><code>${UI.esc(k)}</code></td><td class="num">${typeof v === 'number' ? v.toFixed(4) : UI.esc(v)}</td></tr>`
     ).join('') || '<tr><td colspan="2" class="muted">No pricing metadata.</td></tr>');
   }
 
-  function patchProcesses(snap) {
-    const procs = snap.processes || [];
+  function patchProcesses(snap?: CostSnapshot): void {
+    const procs = (snap && snap.processes) || [];
     const q = searchQuery.trim().toLowerCase();
 
     const rows = procs.filter(p => {
@@ -478,8 +488,11 @@
         String(p.primary_aws_service || '').toLowerCase().includes(q) ||
         String(p.scope || '').toLowerCase().includes(q);
     }).sort((a, b) => {
-      let av, bv;
-      if (sortKey === 'pid') { av = a.process_key; bv = b.process_key; return av < bv ? sortDir : av > bv ? -sortDir : 0; }
+      if (sortKey === 'pid') {
+        const av = a.process_key, bv = b.process_key;
+        return av < bv ? sortDir : av > bv ? -sortDir : 0;
+      }
+      let av: number, bv: number;
       if (sortKey === 'cpu') { av = a.cpu_pct; bv = b.cpu_pct; }
       else if (sortKey === 'rss') { av = a.rss_bytes; bv = b.rss_bytes; }
       else { av = rateOf(a); bv = rateOf(b); }
@@ -487,7 +500,7 @@
     });
 
     UI.setText(el.prCount, `${rows.length} / ${procs.length} PIDs`);
-    UI.setText(el.prTs, UI.clock(snap.timestamp_ms));
+    UI.setText(el.prTs, UI.clock(snap && snap.timestamp_ms));
     UI.setText(el.prCostHead, costLabel());
 
     el.prBody.innerHTML = rows.map(p => {
@@ -507,8 +520,8 @@
     }).join('') || '<tr><td colspan="9" class="muted">No matching processes.</td></tr>';
   }
 
-  function patchCarbon(snap) {
-    const env = (snap.totals && snap.totals.environmental) || {};
+  function patchCarbon(snap: CostSnapshot): void {
+    const env: Partial<EnvironmentalTotals> = (snap.totals && snap.totals.environmental) || {};
     const slices = (snap.slices || []).slice().sort((a, b) => (b.environmental?.gco2eq_hr || 0) - (a.environmental?.gco2eq_hr || 0));
     UI.setText(el.cbCo2, Number(env.gco2eq_hr || 0).toFixed(1) + ' gCO₂eq/hr');
     UI.setText(el.cbCo2Mo, ((Number(env.gco2eq_hr || 0) * 730) / 1000).toFixed(2) + ' kgCO₂eq/mo');
@@ -528,11 +541,12 @@
     </tr>`).join('') || '<tr><td colspan="4" class="muted">No slices.</td></tr>';
   }
 
-  function statusChip(status) {
+  function statusChip(status: RemediationStatus): string {
     return `<span class="chip status-chip status-${UI.esc(status)}">${UI.esc(status)}</span>`;
   }
 
-  function patchRemediation(snap) {
+  function patchRemediation(snap: CostSnapshot): void {
+    if (!S) return;
     const vs = S.view_state || {};
     const hasOv = Object.keys(vs.overrides || {}).length > 0 || vs.demo_spike;
     UI.setHidden(el.rmReset, !(S.is_mock && hasOv));
@@ -573,19 +587,22 @@
     }).join('') || '<tr><td colspan="7" class="muted">No remediation events yet.</td></tr>';
   }
 
-  function patch() {
+  function patch(): void {
     if (!S) return;
     const t0 = UI.nowMs();
     const hb = S.host_banner;
     const snap = S.cost_snapshot;
-    const conn = (snap && snap.connection) || { state: S.connected ? 'connected' : 'disconnected' };
-    const warnings = (snap && snap.warnings) || [];
+    const conn: Connection = (snap && snap.connection) || {
+      state: S.connected ? 'connected' : 'disconnected',
+      retry_in_ms: null, dropped_frames: 0, malformed_lines: 0, seq_gaps: 0
+    };
+    const warnings: Warning[] = (snap && snap.warnings) || [];
     const warnOnly = warnings.filter(w => w.severity !== 'info');
 
     UI.setText(el.host, hb ? `${hb.instance_type} · ${hb.region} (${hb.availability_zone}) · ${hb.instance_life_cycle}` : 'Awaiting host handshake…');
-    const pm = (hb && hb.pricing_meta) || {};
+    const pm: Partial<PricingMeta> = (hb && hb.pricing_meta) || {};
     UI.setText(el.pricing, pm.pricing_basis
-      ? `${pm.pricing_basis} · snapshot ${pm.price_snapshot_date} · ${pm.price_snapshot_region}${hb.is_placeholder ? ' · mock' : ''}`
+      ? `${pm.pricing_basis} · snapshot ${pm.price_snapshot_date} · ${pm.price_snapshot_region}${hb && hb.is_placeholder ? ' · mock' : ''}`
       : 'Pricing provenance pending…');
     UI.setHidden(el.offline, conn.state === 'connected');
     UI.setText(el.offlineTitle, conn.state === 'reconnecting' ? 'Daemon reconnecting.' : 'Daemon disconnected.');
@@ -596,7 +613,7 @@
       ? `Reconnecting${conn.retry_in_ms ? ' ' + Math.ceil(conn.retry_in_ms / 1000) + 's' : ''}`
       : conn.state === 'disconnected' ? 'Disconnected' : paused ? 'Paused' : warnOnly.length ? `${warnOnly.length} Warning${warnOnly.length > 1 ? 's' : ''}` : 'Live');
 
-    const health = [];
+    const health: string[] = [];
     if (conn.dropped_frames) health.push(`${conn.dropped_frames} dropped`);
     if (conn.malformed_lines) health.push(`${conn.malformed_lines} malformed`);
     if (conn.seq_gaps) health.push(`${conn.seq_gaps} seq gaps`);
@@ -646,14 +663,15 @@
   });
 
   if (el.prSearch) {
-    el.prSearch.addEventListener('input', e => {
-      searchQuery = e.target.value || '';
-      if (S && activeTab === 'processes') patchProcesses(S.cost_snapshot || {});
+    el.prSearch.addEventListener('input', (e: Event) => {
+      searchQuery = (e.target as HTMLInputElement).value || '';
+      if (S && activeTab === 'processes') patchProcesses(S.cost_snapshot);
     });
   }
 
-  document.addEventListener('keydown', e => {
-    const tabBtn = e.target && e.target.closest && e.target.closest('[role="tab"]');
+  document.addEventListener('keydown', (e: KeyboardEvent) => {
+    const target = e.target as Element | null;
+    const tabBtn = target && (target.closest('[role="tab"]') as HTMLElement | null);
     if (!tabBtn) return;
     const idx = TABS.findIndex(([k]) => k === tabBtn.dataset.tab);
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
@@ -665,18 +683,20 @@
     }
   });
 
-  document.addEventListener('click', e => {
-    const t = e.target;
+  document.addEventListener('click', (e: MouseEvent) => {
+    const t = e.target as Element | null;
     if (!t || !t.closest) return;
-    const tabEl = t.closest('[data-tab]');
-    const jumpEl = t.closest('[data-jump]');
-    const remEl = t.closest('[data-remediate]');
-    const sortEl = t.closest('[data-sort]');
-    const modeEl = t.closest('[data-cost-mode]');
-    const procEl = t.closest('[data-process-key]');
+    const tabEl = t.closest('[data-tab]') as HTMLElement | null;
+    const jumpEl = t.closest('[data-jump]') as HTMLElement | null;
+    const remEl = t.closest('[data-remediate]') as HTMLElement | null;
+    const sortEl = t.closest('[data-sort]') as HTMLElement | null;
+    const modeEl = t.closest('[data-cost-mode]') as HTMLElement | null;
+    const procEl = t.closest('[data-process-key]') as HTMLElement | null;
 
-    if (tabEl) setTab(tabEl.dataset.tab);
-    else if (jumpEl) setTab(jumpEl.dataset.jump);
+    const tab = tabEl && tabEl.dataset.tab;
+    const jump = jumpEl && jumpEl.dataset.jump;
+    if (isTab(tab)) setTab(tab);
+    else if (isTab(jump)) setTab(jump);
     else if (remEl) vscode.postMessage({ type: 'remediate', slice: remEl.dataset.remediate });
     else if (modeEl) {
       costMode = modeEl.dataset.costMode === 'amortized' ? 'amortized' : 'direct';
@@ -690,12 +710,13 @@
       }
       if (S) patch();
     } else if (sortEl) {
-      const k = sortEl.dataset.sort;
+      const k = sortEl.dataset.sort ?? '';
       if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = -1; }
-      if (S && activeTab === 'processes') patchProcesses(S.cost_snapshot || {});
+      if (S && activeTab === 'processes') patchProcesses(S.cost_snapshot);
     } else if (procEl) {
-      selectedProcessKey = selectedProcessKey === procEl.dataset.processKey ? null : procEl.dataset.processKey;
-      if (S && activeTab === 'processes') patchProcesses(S.cost_snapshot || {});
+      const pk = procEl.dataset.processKey ?? null;
+      selectedProcessKey = selectedProcessKey === pk ? null : pk;
+      if (S && activeTab === 'processes') patchProcesses(S.cost_snapshot);
     } else if (t.closest('#db-export')) {
       vscode.postMessage({ type: 'export_focus' });
     } else if (t.closest('#db-warn')) {
@@ -722,12 +743,14 @@
     }
   });
 
-  window.addEventListener('message', e => {
+  window.addEventListener('message', (e: MessageEvent<HostToWebviewMessage | undefined>) => {
     const msg = e.data;
     if (!msg) return;
     if (msg.type === 'switchTab' && msg.tab) { setTab(msg.tab); return; }
-    if (!UI.checkSchema(msg)) return;
-    S = msg;
+    // JSON boundary: checkSchema validates the envelope; only ViewUpdate carries a schema_version.
+    const view = msg as ViewUpdate;
+    if (!UI.checkSchema(view)) return;
+    S = view;
     if (!paused) patch();
   });
   vscode.postMessage({ type: 'ready' });

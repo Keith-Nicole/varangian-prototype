@@ -1,13 +1,16 @@
 // Bottom Panel Webview — Live Cost Pulse Strip (contract v1.0, surgical DOM + Canvas).
 (function () {
+  // DOM boundary: static ids below come from the template; a missing node is a
+  // wiring bug that should fail loudly (the pre-migration code did the same).
+  const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
   const vscode = acquireVsCodeApi();
   const UI = window.VarangianUI;
-  const app = document.getElementById('app');
+  const app = $('app');
 
-  let S = null;
+  let S: ViewUpdate | null = null;
   let paused = false;
   let hoverIdx = -1;
-  const rowMap = new Map();
+  const rowMap = new Map<string, HTMLDivElement>();
 
   app.innerHTML = `
     <div class="banner" id="pn-offline" style="--tone:var(--crit)" hidden>
@@ -64,17 +67,16 @@
     </div>
   `;
 
-  const $ = id => document.getElementById(id);
   const el = {
     offline: $('pn-offline'), offlineTitle: $('pn-offline-title'), rate: $('pn-rate'), mo: $('pn-mo'),
-    pause: $('pn-pause'), canvas: $('pn-canvas'), tip: $('pn-tip'),
+    pause: $('pn-pause'), canvas: $<HTMLCanvasElement>('pn-canvas'), tip: $('pn-tip'),
     overhead: $('pn-overhead'), anomPill: $('pn-anom-pill'),
     anom: $('pn-anom'), anomTxt: $('pn-anom-txt'),
     movers: $('pn-movers'), empty: $('pn-empty'),
     host: $('pn-host'), sys: $('pn-sys'), health: $('pn-health'), co2: $('pn-co2'), water: $('pn-water')
   };
 
-  function makeMover(g) {
+  function makeMover(g: Slice): HTMLDivElement {
     const key = g.cgroup_path || g.cgroup_id;
     const row = document.createElement('div');
     row.className = 'mover-row' + (g.scope === 'system' ? ' scope-system' : '');
@@ -88,22 +90,25 @@
     return row;
   }
 
-  function redraw() {
+  function redraw(): void {
     if (!S) return;
     const history = (S.view_state && S.view_state.history) || [];
     UI.drawTimeline(el.canvas, history, { hoverIdx, height: 124 });
   }
 
-  function patch() {
+  function patch(): void {
     if (!S) return;
     const t0 = UI.nowMs();
     const hb = S.host_banner;
     const snap = S.cost_snapshot;
-    const totals = (snap && snap.totals) || {};
-    const work = totals.workloads_only || {};
-    const env = totals.environmental || {};
-    const conn = (snap && snap.connection) || { state: S.connected ? 'connected' : 'disconnected' };
-    const warnings = (snap && snap.warnings) || [];
+    const totals: Partial<Totals> = (snap && snap.totals) || {};
+    const work: Partial<CostTotals> = totals.workloads_only || {};
+    const env: Partial<EnvironmentalTotals> = totals.environmental || {};
+    const conn: Connection = (snap && snap.connection) || {
+      state: S.connected ? 'connected' : 'disconnected',
+      retry_in_ms: null, dropped_frames: 0, malformed_lines: 0, seq_gaps: 0
+    };
+    const warnings: Warning[] = (snap && snap.warnings) || [];
 
     UI.setHidden(el.offline, conn.state === 'connected');
     UI.setText(el.offlineTitle, conn.state === 'reconnecting' ? 'Daemon reconnecting — cost pulse paused' : 'Daemon disconnected — cost pulse paused');
@@ -117,7 +122,7 @@
       UI.setText(el.sys, 'System ' + UI.usdHr((totals.system_overhead || {}).direct_usd_hr) + '/hr');
     }
 
-    const health = [];
+    const health: string[] = [];
     if (conn.dropped_frames) health.push(`${conn.dropped_frames} dropped`);
     if (conn.malformed_lines) health.push(`${conn.malformed_lines} malformed`);
     if (conn.seq_gaps) health.push(`${conn.seq_gaps} gaps`);
@@ -138,7 +143,7 @@
     const slices = ((snap && snap.slices) || []).slice(0, 5);
     UI.setHidden(el.empty, slices.length > 0);
     const maxUsd = Math.max(1e-9, ...slices.map(x => x.direct_usd_hr));
-    const seen = new Set();
+    const seen = new Set<string>();
     for (const g of slices) {
       const key = g.cgroup_path || g.cgroup_id;
       seen.add(key);
@@ -146,8 +151,8 @@
       if (!row) { row = makeMover(g); rowMap.set(key, row); }
       UI.setWidth(row.querySelector('[data-bar-fill]'), (g.direct_usd_hr / maxUsd) * 100);
       UI.setText(row.querySelector('[data-role="hr"]'), UI.usdHr(g.direct_usd_hr) + '/hr');
-      const cat = g.categories || {};
-      const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(cat[k + '_usd_hr'])}/hr`).join(' · ');
+      const cat: Partial<CategoryTotals> = g.categories || {};
+      const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(cat[`${k}_usd_hr`])}/hr`).join(' · ');
       row.setAttribute('title', `${g.slice_name} — ${split}`);
       row.className = 'mover-row' + (g.scope === 'system' ? ' scope-system' : '');
       const action = row.querySelector('[data-role="action"]');
@@ -174,8 +179,8 @@
     redraw();
   });
 
-  document.addEventListener('click', e => {
-    const t = e.target;
+  document.addEventListener('click', (e: MouseEvent) => {
+    const t = e.target as Element | null;
     if (!t || !t.closest) return;
     if (t.closest('#pn-open')) vscode.postMessage({ type: 'openConsole', tab: 'overview' });
     else if (t.closest('#pn-reconnect')) vscode.postMessage({ type: 'connect' });
@@ -186,12 +191,12 @@
       el.pause.setAttribute('aria-label', paused ? 'Resume live chart' : 'Pause live chart');
       if (!paused && S) patch();
     } else {
-      const rem = t.closest('[data-remediate]');
+      const rem = t.closest('[data-remediate]') as HTMLElement | null;
       if (rem) vscode.postMessage({ type: 'remediate', slice: rem.dataset.remediate });
     }
   });
 
-  window.addEventListener('message', e => {
+  window.addEventListener('message', (e: MessageEvent<ViewUpdate | undefined>) => {
     const msg = e.data;
     if (!msg || !UI.checkSchema(msg)) return;
     S = msg;
