@@ -1,0 +1,2825 @@
+{
+  "generated_from": "src/estimator.js + src/config.js (pre-typescript)",
+  "rate": {
+    "usdHr": 0.388,
+    "vcpu": 8,
+    "gib": 16
+  },
+  "rates": {
+    "ebsHr": 0.013150684931506848,
+    "egressGb": 0.12,
+    "crossAzGb": 0.01
+  },
+  "batches": [
+    {
+      "index": 0,
+      "recs": [
+        {
+          "pid": 4120,
+          "comm": "postgres",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.016239837254624998,
+            "memory": 0.0012125,
+            "storage": 0.0026838132513279283,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.017452337254625,
+            "AmazonEBS": 0.0026838132513279283,
+            "AmazonRDS": 0
+          },
+          "usdPerHr": 0.020136150505952927,
+          "gCO2PerHr": 5.441481605265877,
+          "waterLPerHr": 0.0024486667223696445
+        },
+        {
+          "pid": 4124,
+          "comm": "postgres-wal",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.002999032068375,
+            "memory": 0.000303125,
+            "storage": 0.0015029354207436397,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.003302157068375,
+            "AmazonEBS": 0.0015029354207436397
+          },
+          "usdPerHr": 0.00480509248911864,
+          "gCO2PerHr": 1.0048855525948968,
+          "waterLPerHr": 0.0004521984986677035
+        },
+        {
+          "pid": 4130,
+          "comm": "postgres-client",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.005303416137975,
+            "memory": 0.00060625,
+            "storage": 0.0005367626502655856,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.005909666137975,
+            "AmazonEBS": 0.0005367626502655856,
+            "AmazonRDS": 0
+          },
+          "usdPerHr": 0.006446428788240586,
+          "gCO2PerHr": 1.7770154286270612,
+          "waterLPerHr": 0.0007996569428821774
+        },
+        {
+          "pid": 2102,
+          "comm": "nginx",
+          "slice": "system.slice/nginx.service",
+          "catHr": {
+            "compute": 0.0027057672954000004,
+            "memory": 0.0001515625,
+            "storage": 0,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.0028573297954000002
+          },
+          "usdPerHr": 0.0028573297954000002,
+          "gCO2PerHr": 0.9066213370984354,
+          "waterLPerHr": 0.0004079796016942959
+        },
+        {
+          "pid": 3480,
+          "comm": "api-gateway",
+          "slice": "system.slice/api-gateway.service",
+          "catHr": {
+            "compute": 0.006947289542475,
+            "memory": 0.00089990234375,
+            "storage": 0.00037573385518590994,
+            "network": 0.18295615911483762
+          },
+          "svcHr": {
+            "AmazonEC2": 0.007847191886225,
+            "AmazonEBS": 0.00037573385518590994,
+            "PublicInternetEgress": 0.18295615911483762
+          },
+          "usdPerHr": 0.19117908485624854,
+          "gCO2PerHr": 2.327828023095951,
+          "waterLPerHr": 0.001047522610393178
+        },
+        {
+          "pid": 5892,
+          "comm": "batch-worker",
+          "slice": "system.slice/batch-worker.service",
+          "catHr": {
+            "compute": 0.024537162500550002,
+            "memory": 0.00485,
+            "storage": 0.008051439753983786,
+            "network": 0.1759055033326149
+          },
+          "svcHr": {
+            "AmazonEC2": 0.02938716250055,
+            "AmazonEBS": 0.008051439753983786,
+            "AmazonS3": 0,
+            "PublicInternetEgress": 0.1759055033326149
+          },
+          "usdPerHr": 0.2133441055871487,
+          "gCO2PerHr": 8.22166603634758,
+          "waterLPerHr": 0.003699749716356411
+        },
+        {
+          "pid": 811,
+          "comm": "sshd",
+          "slice": "ssh.service",
+          "catHr": {
+            "compute": 0.00021302068635,
+            "memory": 0.0000189453125,
+            "storage": 0,
+            "network": 0.0007853507995605468
+          },
+          "svcHr": {
+            "AmazonEC2": 0.00023196599884999996,
+            "PublicInternetEgress": 0.0007853507995605468
+          },
+          "usdPerHr": 0.0010173167984105468,
+          "gCO2PerHr": 0.07137683267019927,
+          "waterLPerHr": 0.00003211957470158967
+        }
+      ],
+      "summary": {
+        "totals": {
+          "usdHr": 0.4397855088205199,
+          "usdDay": 10.554852211692477,
+          "usdMo": 321.0434214389795,
+          "gco2Hr": 19.750874815700005,
+          "waterHr": 0.008887893667065,
+          "cat": {
+            "compute": 0.058945525485749994,
+            "memory": 0.00804228515625,
+            "storage": 0.01315068493150685,
+            "network": 0.3596470132470131
+          }
+        },
+        "host": {
+          "rateHr": 0.388,
+          "rateMo": 283.24,
+          "attributedHostHr": 0.06698781064199999,
+          "idleHostHr": 0.321012189358,
+          "externalHr": 0.37279769817851993,
+          "fullBillHr": 0.7607976981785199,
+          "fullBillMo": 555.3823196703196
+        },
+        "slices": [
+          {
+            "slice": "system.slice/batch-worker.service",
+            "usdHr": 0.2133441055871487,
+            "usdMo": 155.74119707861854,
+            "gco2": 8.22166603634758,
+            "water": 0.003699749716356411,
+            "cat": {
+              "compute": 0.024537162500550002,
+              "memory": 0.00485,
+              "storage": 0.008051439753983786,
+              "network": 0.1759055033326149
+            },
+            "svcHr": {
+              "AmazonEC2": 0.02938716250055,
+              "AmazonEBS": 0.008051439753983786,
+              "AmazonS3": 0,
+              "PublicInternetEgress": 0.1759055033326149
+            },
+            "pids": [
+              {
+                "pid": 5892,
+                "comm": "batch-worker",
+                "cpuPct": 56.2134307,
+                "rssMb": 2048,
+                "usdHr": 0.2133441055871487,
+                "gco2": 8.22166603634758,
+                "water": 0.003699749716356411
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_PUBLIC_EGRESS",
+                "severity": "warning",
+                "slice": "system.slice/batch-worker.service",
+                "title": "High public internet egress",
+                "detail": "Public egress at $0.1759/hr ($128.41/mo)",
+                "usdHr": 0.1759055033326149,
+                "usdMo": 128.41101743280888
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/api-gateway.service",
+            "usdHr": 0.19117908485624854,
+            "usdMo": 139.56073194506143,
+            "gco2": 2.327828023095951,
+            "water": 0.001047522610393178,
+            "cat": {
+              "compute": 0.006947289542475,
+              "memory": 0.00089990234375,
+              "storage": 0.00037573385518590994,
+              "network": 0.18295615911483762
+            },
+            "svcHr": {
+              "AmazonEC2": 0.007847191886225,
+              "AmazonEBS": 0.00037573385518590994,
+              "PublicInternetEgress": 0.18295615911483762
+            },
+            "pids": [
+              {
+                "pid": 3480,
+                "comm": "api-gateway",
+                "cpuPct": 15.915898149999999,
+                "rssMb": 380,
+                "usdHr": 0.19117908485624854,
+                "gco2": 2.327828023095951,
+                "water": 0.001047522610393178
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_PUBLIC_EGRESS",
+                "severity": "warning",
+                "slice": "system.slice/api-gateway.service",
+                "title": "High public internet egress",
+                "detail": "Public egress at $0.1830/hr ($133.56/mo)",
+                "usdHr": 0.18295615911483762,
+                "usdMo": 133.55799615383145
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/postgresql.service",
+            "usdHr": 0.03138767178331216,
+            "usdMo": 22.913000401817875,
+            "gco2": 8.223382586487835,
+            "water": 0.0037005221639195254,
+            "cat": {
+              "compute": 0.024542285460974998,
+              "memory": 0.002121875,
+              "storage": 0.004723511322337154,
+              "network": 0
+            },
+            "svcHr": {
+              "AmazonEC2": 0.026664160460975,
+              "AmazonEBS": 0.004723511322337154,
+              "AmazonRDS": 0
+            },
+            "pids": [
+              {
+                "pid": 4120,
+                "comm": "postgres",
+                "cpuPct": 37.20466725,
+                "rssMb": 512,
+                "usdHr": 0.020136150505952927,
+                "gco2": 5.441481605265877,
+                "water": 0.0024486667223696445
+              },
+              {
+                "pid": 4130,
+                "comm": "postgres-client",
+                "cpuPct": 12.14986515,
+                "rssMb": 256,
+                "usdHr": 0.006446428788240586,
+                "gco2": 1.7770154286270612,
+                "water": 0.0007996569428821774
+              },
+              {
+                "pid": 4124,
+                "comm": "postgres-wal",
+                "cpuPct": 6.87063475,
+                "rssMb": 128,
+                "usdHr": 0.00480509248911864,
+                "gco2": 1.0048855525948968,
+                "water": 0.0004521984986677035
+              }
+            ],
+            "anomalies": []
+          },
+          {
+            "slice": "system.slice/nginx.service",
+            "usdHr": 0.0028573297954000002,
+            "usdMo": 2.0858507506420003,
+            "gco2": 0.9066213370984354,
+            "water": 0.0004079796016942959,
+            "cat": {
+              "compute": 0.0027057672954000004,
+              "memory": 0.0001515625,
+              "storage": 0,
+              "network": 0
+            },
+            "svcHr": {
+              "AmazonEC2": 0.0028573297954000002
+            },
+            "pids": [
+              {
+                "pid": 2102,
+                "comm": "nginx",
+                "cpuPct": 6.1987796,
+                "rssMb": 64,
+                "usdHr": 0.0028573297954000002,
+                "gco2": 0.9066213370984354,
+                "water": 0.0004079796016942959
+              }
+            ],
+            "anomalies": []
+          },
+          {
+            "slice": "ssh.service",
+            "usdHr": 0.0010173167984105468,
+            "usdMo": 0.7426412628396991,
+            "gco2": 0.07137683267019927,
+            "water": 0.00003211957470158967,
+            "cat": {
+              "compute": 0.00021302068635,
+              "memory": 0.0000189453125,
+              "storage": 0,
+              "network": 0.0007853507995605468
+            },
+            "svcHr": {
+              "AmazonEC2": 0.00023196599884999996,
+              "PublicInternetEgress": 0.0007853507995605468
+            },
+            "pids": [
+              {
+                "pid": 811,
+                "comm": "sshd",
+                "cpuPct": 0.4880199,
+                "rssMb": 8,
+                "usdHr": 0.0010173167984105468,
+                "gco2": 0.07137683267019927,
+                "water": 0.00003211957470158967
+              }
+            ],
+            "anomalies": []
+          }
+        ],
+        "services": [
+          {
+            "name": "PublicInternetEgress",
+            "usdHr": 0.3596470132470131,
+            "usdMo": 262.54231967031956
+          },
+          {
+            "name": "AmazonEC2",
+            "usdHr": 0.066987810642,
+            "usdMo": 48.901101768660006
+          },
+          {
+            "name": "AmazonEBS",
+            "usdHr": 0.01315068493150685,
+            "usdMo": 9.600000000000001
+          },
+          {
+            "name": "AmazonRDS",
+            "usdHr": 0,
+            "usdMo": 0
+          },
+          {
+            "name": "AmazonS3",
+            "usdHr": 0,
+            "usdMo": 0
+          }
+        ],
+        "anomalies": [
+          {
+            "code": "VARANGIAN_PUBLIC_EGRESS",
+            "severity": "warning",
+            "slice": "system.slice/batch-worker.service",
+            "title": "High public internet egress",
+            "detail": "Public egress at $0.1759/hr ($128.41/mo)",
+            "usdHr": 0.1759055033326149,
+            "usdMo": 128.41101743280888
+          },
+          {
+            "code": "VARANGIAN_PUBLIC_EGRESS",
+            "severity": "warning",
+            "slice": "system.slice/api-gateway.service",
+            "title": "High public internet egress",
+            "detail": "Public egress at $0.1830/hr ($133.56/mo)",
+            "usdHr": 0.18295615911483762,
+            "usdMo": 133.55799615383145
+          }
+        ]
+      }
+    },
+    {
+      "index": 1,
+      "recs": [
+        {
+          "pid": 4120,
+          "comm": "postgres",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.0162729935109,
+            "memory": 0.0012126184086548163,
+            "storage": 0.002774406103693428,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.017485611919554816,
+            "AmazonEBS": 0.002774406103693428,
+            "AmazonRDS": 0
+          },
+          "usdPerHr": 0.020260018023248245,
+          "gCO2PerHr": 5.553468076222976,
+          "waterLPerHr": 0.0024990606343003392
+        },
+        {
+          "pid": 4124,
+          "comm": "postgres-wal",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.002638806951375,
+            "memory": 0.00030324340865481644,
+            "storage": 0.001387203051846714,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.0029420503600298166,
+            "AmazonEBS": 0.001387203051846714
+          },
+          "usdPerHr": 0.00432925341187653,
+          "gCO2PerHr": 0.9005429857733562,
+          "waterLPerHr": 0.00040524434359801026
+        },
+        {
+          "pid": 4130,
+          "comm": "postgres-client",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.00487592198415,
+            "memory": 0.0006063684086548164,
+            "storage": 0.0004993930986648171,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.005482290392804817,
+            "AmazonEBS": 0.0004993930986648171,
+            "AmazonRDS": 0
+          },
+          "usdPerHr": 0.005981683491469634,
+          "gCO2PerHr": 1.6640009757880871,
+          "waterLPerHr": 0.0007488004391046392
+        },
+        {
+          "pid": 2102,
+          "comm": "nginx",
+          "slice": "system.slice/nginx.service",
+          "catHr": {
+            "compute": 0.00320951339415,
+            "memory": 0.00015168090865481647,
+            "storage": 0,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.003361194302804817
+          },
+          "usdPerHr": 0.003361194302804817,
+          "gCO2PerHr": 1.095307397663695,
+          "waterLPerHr": 0.0004928883289486626
+        },
+        {
+          "pid": 3480,
+          "comm": "api-gateway",
+          "slice": "system.slice/api-gateway.service",
+          "catHr": {
+            "compute": 0.006087286504575001,
+            "memory": 0.0009000207524048164,
+            "storage": 0.00033292873244321136,
+            "network": 0.16030812263488767
+          },
+          "svcHr": {
+            "AmazonEC2": 0.0069873072569798175,
+            "AmazonEBS": 0.00033292873244321136,
+            "PublicInternetEgress": 0.16030812263488767
+          },
+          "usdPerHr": 0.1676283586243107,
+          "gCO2PerHr": 2.0774021234222535,
+          "waterLPerHr": 0.0009348309555400141
+        },
+        {
+          "pid": 5892,
+          "comm": "batch-worker",
+          "slice": "system.slice/batch-worker.service",
+          "catHr": {
+            "compute": 0.024076016772075,
+            "memory": 0.004850118408654817,
+            "storage": 0.008156753944858678,
+            "network": 0.17259954661130905
+          },
+          "svcHr": {
+            "AmazonEC2": 0.02892613518072982,
+            "AmazonEBS": 0.008156753944858678,
+            "AmazonS3": 0,
+            "PublicInternetEgress": 0.17259954661130905
+          },
+          "usdPerHr": 0.20968243573689754,
+          "gCO2PerHr": 8.216397951413715,
+          "waterLPerHr": 0.0036973790781361718
+        },
+        {
+          "pid": 811,
+          "comm": "sshd",
+          "slice": "ssh.service",
+          "catHr": {
+            "compute": 0.000244880755875,
+            "memory": 0.00001906372115481645,
+            "storage": 0,
+            "network": 0.0009028315544128417
+          },
+          "svcHr": {
+            "AmazonEC2": 0.0002639444770298165,
+            "PublicInternetEgress": 0.0009028315544128417
+          },
+          "usdPerHr": 0.0011667760314426582,
+          "gCO2PerHr": 0.08357020847591744,
+          "waterLPerHr": 0.00003760659381416284
+        }
+      ],
+      "summary": {
+        "totals": {
+          "usdHr": 0.4124097196220501,
+          "usdDay": 9.897833270929201,
+          "usdMo": 301.0590953240966,
+          "gco2Hr": 19.59068971876,
+          "waterHr": 0.008815810373442002,
+          "cat": {
+            "compute": 0.057405419873099994,
+            "memory": 0.008043114016833715,
+            "storage": 0.013150684931506848,
+            "network": 0.3338105008006096
+          }
+        },
+        "host": {
+          "rateHr": 0.388,
+          "rateMo": 283.24,
+          "attributedHostHr": 0.06544853388993371,
+          "idleHostHr": 0.3225514661100663,
+          "externalHr": 0.34696118573211643,
+          "fullBillHr": 0.7349611857321164,
+          "fullBillMo": 536.521665584445
+        },
+        "slices": [
+          {
+            "slice": "system.slice/batch-worker.service",
+            "usdHr": 0.20968243573689754,
+            "usdMo": 153.0681780879352,
+            "gco2": 8.216397951413715,
+            "water": 0.0036973790781361718,
+            "cat": {
+              "compute": 0.024076016772075,
+              "memory": 0.004850118408654817,
+              "storage": 0.008156753944858678,
+              "network": 0.17259954661130905
+            },
+            "svcHr": {
+              "AmazonEC2": 0.02892613518072982,
+              "AmazonEBS": 0.008156753944858678,
+              "AmazonS3": 0,
+              "PublicInternetEgress": 0.17259954661130905
+            },
+            "pids": [
+              {
+                "pid": 5892,
+                "comm": "batch-worker",
+                "cpuPct": 55.156968549999995,
+                "rssMb": 2048,
+                "usdHr": 0.20968243573689754,
+                "gco2": 8.216397951413715,
+                "water": 0.0036973790781361718
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_PUBLIC_EGRESS",
+                "severity": "warning",
+                "slice": "system.slice/batch-worker.service",
+                "title": "High public internet egress",
+                "detail": "Public egress at $0.1726/hr ($126.00/mo)",
+                "usdHr": 0.17259954661130905,
+                "usdMo": 125.99766902625561
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/api-gateway.service",
+            "usdHr": 0.1676283586243107,
+            "usdMo": 122.3687017957468,
+            "gco2": 2.0774021234222535,
+            "water": 0.0009348309555400141,
+            "cat": {
+              "compute": 0.006087286504575001,
+              "memory": 0.0009000207524048164,
+              "storage": 0.00033292873244321136,
+              "network": 0.16030812263488767
+            },
+            "svcHr": {
+              "AmazonEC2": 0.0069873072569798175,
+              "AmazonEBS": 0.00033292873244321136,
+              "PublicInternetEgress": 0.16030812263488767
+            },
+            "pids": [
+              {
+                "pid": 3480,
+                "comm": "api-gateway",
+                "cpuPct": 13.94567355,
+                "rssMb": 380,
+                "usdHr": 0.1676283586243107,
+                "gco2": 2.0774021234222535,
+                "water": 0.0009348309555400141
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_PUBLIC_EGRESS",
+                "severity": "warning",
+                "slice": "system.slice/api-gateway.service",
+                "title": "High public internet egress",
+                "detail": "Public egress at $0.1603/hr ($117.02/mo)",
+                "usdHr": 0.16030812263488767,
+                "usdMo": 117.024929523468
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/postgresql.service",
+            "usdHr": 0.03057095492659441,
+            "usdMo": 22.316797096413918,
+            "gco2": 8.11801203778442,
+            "water": 0.003653105417002989,
+            "cat": {
+              "compute": 0.023787722446425,
+              "memory": 0.002122230225964449,
+              "storage": 0.004661002254204958,
+              "network": 0
+            },
+            "svcHr": {
+              "AmazonEC2": 0.02590995267238945,
+              "AmazonEBS": 0.004661002254204958,
+              "AmazonRDS": 0
+            },
+            "pids": [
+              {
+                "pid": 4120,
+                "comm": "postgres",
+                "cpuPct": 37.2806266,
+                "rssMb": 512,
+                "usdHr": 0.020260018023248245,
+                "gco2": 5.553468076222976,
+                "water": 0.0024990606343003392
+              },
+              {
+                "pid": 4130,
+                "comm": "postgres-client",
+                "cpuPct": 11.1704971,
+                "rssMb": 256,
+                "usdHr": 0.005981683491469634,
+                "gco2": 1.6640009757880871,
+                "water": 0.0007488004391046392
+              },
+              {
+                "pid": 4124,
+                "comm": "postgres-wal",
+                "cpuPct": 6.04537675,
+                "rssMb": 128,
+                "usdHr": 0.00432925341187653,
+                "gco2": 0.9005429857733562,
+                "water": 0.00040524434359801026
+              }
+            ],
+            "anomalies": []
+          },
+          {
+            "slice": "system.slice/nginx.service",
+            "usdHr": 0.003361194302804817,
+            "usdMo": 2.4536718410475165,
+            "gco2": 1.095307397663695,
+            "water": 0.0004928883289486626,
+            "cat": {
+              "compute": 0.00320951339415,
+              "memory": 0.00015168090865481647,
+              "storage": 0,
+              "network": 0
+            },
+            "svcHr": {
+              "AmazonEC2": 0.003361194302804817
+            },
+            "pids": [
+              {
+                "pid": 2102,
+                "comm": "nginx",
+                "cpuPct": 7.3528370999999995,
+                "rssMb": 64,
+                "usdHr": 0.003361194302804817,
+                "gco2": 1.095307397663695,
+                "water": 0.0004928883289486626
+              }
+            ],
+            "anomalies": []
+          },
+          {
+            "slice": "ssh.service",
+            "usdHr": 0.0011667760314426582,
+            "usdMo": 0.8517465029531405,
+            "gco2": 0.08357020847591744,
+            "water": 0.00003760659381416284,
+            "cat": {
+              "compute": 0.000244880755875,
+              "memory": 0.00001906372115481645,
+              "storage": 0,
+              "network": 0.0009028315544128417
+            },
+            "svcHr": {
+              "AmazonEC2": 0.0002639444770298165,
+              "PublicInternetEgress": 0.0009028315544128417
+            },
+            "pids": [
+              {
+                "pid": 811,
+                "comm": "sshd",
+                "cpuPct": 0.56100975,
+                "rssMb": 8,
+                "usdHr": 0.0011667760314426582,
+                "gco2": 0.08357020847591744,
+                "water": 0.00003760659381416284
+              }
+            ],
+            "anomalies": []
+          }
+        ],
+        "services": [
+          {
+            "name": "PublicInternetEgress",
+            "usdHr": 0.3338105008006096,
+            "usdMo": 243.681665584445
+          },
+          {
+            "name": "AmazonEC2",
+            "usdHr": 0.06544853388993371,
+            "usdMo": 47.77742973965161
+          },
+          {
+            "name": "AmazonEBS",
+            "usdHr": 0.013150684931506848,
+            "usdMo": 9.6
+          },
+          {
+            "name": "AmazonRDS",
+            "usdHr": 0,
+            "usdMo": 0
+          },
+          {
+            "name": "AmazonS3",
+            "usdHr": 0,
+            "usdMo": 0
+          }
+        ],
+        "anomalies": [
+          {
+            "code": "VARANGIAN_PUBLIC_EGRESS",
+            "severity": "warning",
+            "slice": "system.slice/batch-worker.service",
+            "title": "High public internet egress",
+            "detail": "Public egress at $0.1726/hr ($126.00/mo)",
+            "usdHr": 0.17259954661130905,
+            "usdMo": 125.99766902625561
+          },
+          {
+            "code": "VARANGIAN_PUBLIC_EGRESS",
+            "severity": "warning",
+            "slice": "system.slice/api-gateway.service",
+            "title": "High public internet egress",
+            "detail": "Public egress at $0.1603/hr ($117.02/mo)",
+            "usdHr": 0.16030812263488767,
+            "usdMo": 117.024929523468
+          }
+        ]
+      }
+    },
+    {
+      "index": 39,
+      "recs": [
+        {
+          "pid": 4120,
+          "comm": "postgres",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.010436251480650001,
+            "memory": 0.0012171179194701836,
+            "storage": 0.0023378995433789955,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.011653369400120184,
+            "AmazonEBS": 0.0023378995433789955,
+            "AmazonRDS": 0
+          },
+          "usdPerHr": 0.01399126894349918,
+          "gCO2PerHr": 4.171239973557032,
+          "waterLPerHr": 0.0018770579881006643
+        },
+        {
+          "pid": 4124,
+          "comm": "postgres-wal",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.0030312997416000005,
+            "memory": 0.00030774291947018354,
+            "storage": 0.0021187214611872148,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.003339042661070184,
+            "AmazonEBS": 0.0021187214611872148
+          },
+          "usdPerHr": 0.005457764122257399,
+          "gCO2PerHr": 1.2115728216629276,
+          "waterLPerHr": 0.0005452077697483174
+        },
+        {
+          "pid": 4130,
+          "comm": "postgres-client",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.004627836838125001,
+            "memory": 0.0006108679194701837,
+            "storage": 0.0005844748858447489,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.005238704757595184,
+            "AmazonEBS": 0.0005844748858447489,
+            "AmazonRDS": 0
+          },
+          "usdPerHr": 0.005823179643439933,
+          "gCO2PerHr": 1.8496888510283853,
+          "waterLPerHr": 0.0008323599829627733
+        },
+        {
+          "pid": 2102,
+          "comm": "nginx",
+          "slice": "system.slice/nginx.service",
+          "catHr": {
+            "compute": 0.003580021207125,
+            "memory": 0.00015618041947018354,
+            "storage": 0,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.003736201626595184
+          },
+          "usdPerHr": 0.003736201626595184,
+          "gCO2PerHr": 1.4308899697395583,
+          "waterLPerHr": 0.0006439004863828011
+        },
+        {
+          "pid": 3480,
+          "comm": "api-gateway",
+          "slice": "system.slice/api-gateway.service",
+          "catHr": {
+            "compute": 0.007119078984450001,
+            "memory": 0.0009045202632201836,
+            "storage": 0.0005114155251141553,
+            "network": 0.18748017400503159
+          },
+          "svcHr": {
+            "AmazonEC2": 0.008023599247670184,
+            "AmazonEBS": 0.0005114155251141553,
+            "PublicInternetEgress": 0.18748017400503159
+          },
+          "usdPerHr": 0.19601518877781593,
+          "gCO2PerHr": 2.8454073658445544,
+          "waterLPerHr": 0.0012804333146300495
+        },
+        {
+          "pid": 5892,
+          "comm": "batch-worker",
+          "slice": "system.slice/batch-worker.service",
+          "catHr": {
+            "compute": 0.01702643192685,
+            "memory": 0.0048546179194701835,
+            "storage": 0.007598173515981734,
+            "network": 0.12206149846315384
+          },
+          "svcHr": {
+            "AmazonEC2": 0.021881049846320184,
+            "AmazonEBS": 0.007598173515981734,
+            "AmazonS3": 0,
+            "PublicInternetEgress": 0.12206149846315384
+          },
+          "usdPerHr": 0.15154072182545575,
+          "gCO2PerHr": 6.805253168918557,
+          "waterLPerHr": 0.0030623639260133504
+        },
+        {
+          "pid": 811,
+          "comm": "sshd",
+          "slice": "ssh.service",
+          "catHr": {
+            "compute": 0.00024264011407499998,
+            "memory": 0.000023563231970183552,
+            "storage": 0,
+            "network": 0.0008945837616920471
+          },
+          "svcHr": {
+            "AmazonEC2": 0.00026620334604518357,
+            "PublicInternetEgress": 0.0008945837616920471
+          },
+          "usdPerHr": 0.0011607871077372307,
+          "gCO2PerHr": 0.09698023709898576,
+          "waterLPerHr": 0.000043641106694543585
+        }
+      ],
+      "summary": {
+        "totals": {
+          "usdHr": 0.37772511204680054,
+          "usdDay": 9.065402689123212,
+          "usdMo": 275.7393317941644,
+          "gco2Hr": 18.41103238785,
+          "waterHr": 0.0082849645745325,
+          "cat": {
+            "compute": 0.046063560292875005,
+            "memory": 0.008074610592541285,
+            "storage": 0.013150684931506848,
+            "network": 0.31043625622987747
+          }
+        },
+        "host": {
+          "rateHr": 0.388,
+          "rateMo": 283.24,
+          "attributedHostHr": 0.05413817088541629,
+          "idleHostHr": 0.33386182911458373,
+          "externalHr": 0.3235869411613843,
+          "fullBillHr": 0.7115869411613843,
+          "fullBillMo": 519.4584670478106
+        },
+        "slices": [
+          {
+            "slice": "system.slice/api-gateway.service",
+            "usdHr": 0.19601518877781593,
+            "usdMo": 143.09108780780562,
+            "gco2": 2.8454073658445544,
+            "water": 0.0012804333146300495,
+            "cat": {
+              "compute": 0.007119078984450001,
+              "memory": 0.0009045202632201836,
+              "storage": 0.0005114155251141553,
+              "network": 0.18748017400503159
+            },
+            "svcHr": {
+              "AmazonEC2": 0.008023599247670184,
+              "AmazonEBS": 0.0005114155251141553,
+              "PublicInternetEgress": 0.18748017400503159
+            },
+            "pids": [
+              {
+                "pid": 3480,
+                "comm": "api-gateway",
+                "cpuPct": 16.3094593,
+                "rssMb": 382,
+                "usdHr": 0.19601518877781593,
+                "gco2": 2.8454073658445544,
+                "water": 0.0012804333146300495
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_PUBLIC_EGRESS",
+                "severity": "warning",
+                "slice": "system.slice/api-gateway.service",
+                "title": "High public internet egress",
+                "detail": "Public egress at $0.1875/hr ($136.86/mo)",
+                "usdHr": 0.18748017400503159,
+                "usdMo": 136.86052702367306
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/batch-worker.service",
+            "usdHr": 0.15154072182545575,
+            "usdMo": 110.6247269325827,
+            "gco2": 6.805253168918557,
+            "water": 0.0030623639260133504,
+            "cat": {
+              "compute": 0.01702643192685,
+              "memory": 0.0048546179194701835,
+              "storage": 0.007598173515981734,
+              "network": 0.12206149846315384
+            },
+            "svcHr": {
+              "AmazonEC2": 0.021881049846320184,
+              "AmazonEBS": 0.007598173515981734,
+              "AmazonS3": 0,
+              "PublicInternetEgress": 0.12206149846315384
+            },
+            "pids": [
+              {
+                "pid": 5892,
+                "comm": "batch-worker",
+                "cpuPct": 39.0067169,
+                "rssMb": 2050,
+                "usdHr": 0.15154072182545575,
+                "gco2": 6.805253168918557,
+                "water": 0.0030623639260133504
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_PUBLIC_EGRESS",
+                "severity": "warning",
+                "slice": "system.slice/batch-worker.service",
+                "title": "High public internet egress",
+                "detail": "Public egress at $0.1221/hr ($89.10/mo)",
+                "usdHr": 0.12206149846315384,
+                "usdMo": 89.1048938781023
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/postgresql.service",
+            "usdHr": 0.02527221270919651,
+            "usdMo": 18.44871527771345,
+            "gco2": 7.232501646248345,
+            "water": 0.003254625740811755,
+            "cat": {
+              "compute": 0.018095388060375,
+              "memory": 0.002135728758410551,
+              "storage": 0.005041095890410959,
+              "network": 0
+            },
+            "svcHr": {
+              "AmazonEC2": 0.02023111681878555,
+              "AmazonEBS": 0.005041095890410959,
+              "AmazonRDS": 0
+            },
+            "pids": [
+              {
+                "pid": 4120,
+                "comm": "postgres",
+                "cpuPct": 23.9089381,
+                "rssMb": 514,
+                "usdHr": 0.01399126894349918,
+                "gco2": 4.171239973557032,
+                "water": 0.0018770579881006643
+              },
+              {
+                "pid": 4130,
+                "comm": "postgres-client",
+                "cpuPct": 10.60214625,
+                "rssMb": 258,
+                "usdHr": 0.005823179643439933,
+                "gco2": 1.8496888510283853,
+                "water": 0.0008323599829627733
+              },
+              {
+                "pid": 4124,
+                "comm": "postgres-wal",
+                "cpuPct": 6.9445584,
+                "rssMb": 130,
+                "usdHr": 0.005457764122257399,
+                "gco2": 1.2115728216629276,
+                "water": 0.0005452077697483174
+              }
+            ],
+            "anomalies": []
+          },
+          {
+            "slice": "system.slice/nginx.service",
+            "usdHr": 0.003736201626595184,
+            "usdMo": 2.7274271874144844,
+            "gco2": 1.4308899697395583,
+            "water": 0.0006439004863828011,
+            "cat": {
+              "compute": 0.003580021207125,
+              "memory": 0.00015618041947018354,
+              "storage": 0,
+              "network": 0
+            },
+            "svcHr": {
+              "AmazonEC2": 0.003736201626595184
+            },
+            "pids": [
+              {
+                "pid": 2102,
+                "comm": "nginx",
+                "cpuPct": 8.201652249999999,
+                "rssMb": 66,
+                "usdHr": 0.003736201626595184,
+                "gco2": 1.4308899697395583,
+                "water": 0.0006439004863828011
+              }
+            ],
+            "anomalies": []
+          },
+          {
+            "slice": "ssh.service",
+            "usdHr": 0.0011607871077372307,
+            "usdMo": 0.8473745886481785,
+            "gco2": 0.09698023709898576,
+            "water": 0.000043641106694543585,
+            "cat": {
+              "compute": 0.00024264011407499998,
+              "memory": 0.000023563231970183552,
+              "storage": 0,
+              "network": 0.0008945837616920471
+            },
+            "svcHr": {
+              "AmazonEC2": 0.00026620334604518357,
+              "PublicInternetEgress": 0.0008945837616920471
+            },
+            "pids": [
+              {
+                "pid": 811,
+                "comm": "sshd",
+                "cpuPct": 0.55587655,
+                "rssMb": 10,
+                "usdHr": 0.0011607871077372307,
+                "gco2": 0.09698023709898576,
+                "water": 0.000043641106694543585
+              }
+            ],
+            "anomalies": []
+          }
+        ],
+        "services": [
+          {
+            "name": "PublicInternetEgress",
+            "usdHr": 0.31043625622987747,
+            "usdMo": 226.61846704781055
+          },
+          {
+            "name": "AmazonEC2",
+            "usdHr": 0.05413817088541628,
+            "usdMo": 39.52086474635389
+          },
+          {
+            "name": "AmazonEBS",
+            "usdHr": 0.013150684931506848,
+            "usdMo": 9.6
+          },
+          {
+            "name": "AmazonRDS",
+            "usdHr": 0,
+            "usdMo": 0
+          },
+          {
+            "name": "AmazonS3",
+            "usdHr": 0,
+            "usdMo": 0
+          }
+        ],
+        "anomalies": [
+          {
+            "code": "VARANGIAN_PUBLIC_EGRESS",
+            "severity": "warning",
+            "slice": "system.slice/api-gateway.service",
+            "title": "High public internet egress",
+            "detail": "Public egress at $0.1875/hr ($136.86/mo)",
+            "usdHr": 0.18748017400503159,
+            "usdMo": 136.86052702367306
+          },
+          {
+            "code": "VARANGIAN_PUBLIC_EGRESS",
+            "severity": "warning",
+            "slice": "system.slice/batch-worker.service",
+            "title": "High public internet egress",
+            "detail": "Public egress at $0.1221/hr ($89.10/mo)",
+            "usdHr": 0.12206149846315384,
+            "usdMo": 89.1048938781023
+          }
+        ]
+      }
+    },
+    {
+      "index": 40,
+      "recs": [
+        {
+          "pid": 4120,
+          "comm": "postgres",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.012751841945699999,
+            "memory": 0.001217236328125,
+            "storage": 0.002430695319093683,
+            "network": 0.040811268612742424
+          },
+          "svcHr": {
+            "AmazonEC2": 0.013969078273824998,
+            "AmazonEBS": 0.002430695319093683,
+            "AmazonRDS": 0,
+            "CrossAZTransfer": 0.040811268612742424
+          },
+          "usdPerHr": 0.0572110422056611,
+          "gCO2PerHr": 4.638611067108259,
+          "waterLPerHr": 0.0020873749801987164
+        },
+        {
+          "pid": 4124,
+          "comm": "postgres-wal",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.0032335829426250002,
+            "memory": 0.000307861328125,
+            "storage": 0.0019320911510744658,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.00354144427075,
+            "AmazonEBS": 0.0019320911510744658
+          },
+          "usdPerHr": 0.005473535421824465,
+          "gCO2PerHr": 1.1762483951685647,
+          "waterLPerHr": 0.000529311777825854
+        },
+        {
+          "pid": 4130,
+          "comm": "postgres-client",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.005155162230375,
+            "memory": 0.000610986328125,
+            "storage": 0.0006232552100240213,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.0057661485585,
+            "AmazonEBS": 0.0006232552100240213,
+            "AmazonRDS": 0
+          },
+          "usdPerHr": 0.006389403768524021,
+          "gCO2PerHr": 1.8752422337401629,
+          "waterLPerHr": 0.0008438590051830732
+        },
+        {
+          "pid": 2102,
+          "comm": "nginx",
+          "slice": "system.slice/nginx.service",
+          "catHr": {
+            "compute": 0.00319594260915,
+            "memory": 0.000156298828125,
+            "storage": 0,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.003352241437275
+          },
+          "usdPerHr": 0.003352241437275,
+          "gCO2PerHr": 1.1625563443910965,
+          "waterLPerHr": 0.0005231503549759934
+        },
+        {
+          "pid": 3480,
+          "comm": "api-gateway",
+          "slice": "system.slice/api-gateway.service",
+          "catHr": {
+            "compute": 0.007563881345400001,
+            "memory": 0.000904638671875,
+            "storage": 0.0004362786470168149,
+            "network": 0.19919405132532117
+          },
+          "svcHr": {
+            "AmazonEC2": 0.008468520017275001,
+            "AmazonEBS": 0.0004362786470168149,
+            "PublicInternetEgress": 0.19919405132532117
+          },
+          "usdPerHr": 0.208098849989613,
+          "gCO2PerHr": 2.7514380956468276,
+          "waterLPerHr": 0.0012381471430410725
+        },
+        {
+          "pid": 5892,
+          "comm": "batch-worker",
+          "slice": "system.slice/batch-worker.service",
+          "catHr": {
+            "compute": 0.020324380984875,
+            "memory": 0.004854736328125,
+            "storage": 0.007728364604297863,
+            "network": 0.14570429921150208
+          },
+          "svcHr": {
+            "AmazonEC2": 0.025179117313,
+            "AmazonEBS": 0.007728364604297863,
+            "AmazonS3": 0,
+            "PublicInternetEgress": 0.14570429921150208
+          },
+          "usdPerHr": 0.17861178112879994,
+          "gCO2PerHr": 7.393198486149413,
+          "waterLPerHr": 0.003326939318767236
+        },
+        {
+          "pid": 811,
+          "comm": "sshd",
+          "slice": "ssh.service",
+          "catHr": {
+            "compute": 0.000210056349375,
+            "memory": 0.000023681640625,
+            "storage": 0,
+            "network": 0.0007744878530502319
+          },
+          "svcHr": {
+            "AmazonEC2": 0.00023373799,
+            "PublicInternetEgress": 0.0007744878530502319
+          },
+          "usdPerHr": 0.001008225843050232,
+          "gCO2PerHr": 0.07641011479567449,
+          "waterLPerHr": 0.000034384551658053516
+        }
+      ],
+      "summary": {
+        "totals": {
+          "usdHr": 0.4601450797947478,
+          "usdDay": 11.043481915073947,
+          "usdMo": 335.9059082501659,
+          "gco2Hr": 19.073704737,
+          "waterHr": 0.008583167131649997,
+          "cat": {
+            "compute": 0.0524348484075,
+            "memory": 0.008075439453125001,
+            "storage": 0.013150684931506848,
+            "network": 0.38648410700261593
+          }
+        },
+        "host": {
+          "rateHr": 0.388,
+          "rateMo": 283.24,
+          "attributedHostHr": 0.060510287860625,
+          "idleHostHr": 0.327489712139375,
+          "externalHr": 0.39963479193412277,
+          "fullBillHr": 0.7876347919341228,
+          "fullBillMo": 574.9733981119097
+        },
+        "slices": [
+          {
+            "slice": "system.slice/api-gateway.service",
+            "usdHr": 0.208098849989613,
+            "usdMo": 151.91216049241748,
+            "gco2": 2.7514380956468276,
+            "water": 0.0012381471430410725,
+            "cat": {
+              "compute": 0.007563881345400001,
+              "memory": 0.000904638671875,
+              "storage": 0.0004362786470168149,
+              "network": 0.19919405132532117
+            },
+            "svcHr": {
+              "AmazonEC2": 0.008468520017275001,
+              "AmazonEBS": 0.0004362786470168149,
+              "PublicInternetEgress": 0.19919405132532117
+            },
+            "pids": [
+              {
+                "pid": 3480,
+                "comm": "api-gateway",
+                "cpuPct": 17.328479599999998,
+                "rssMb": 382,
+                "usdHr": 0.208098849989613,
+                "gco2": 2.7514380956468276,
+                "water": 0.0012381471430410725
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_PUBLIC_EGRESS",
+                "severity": "warning",
+                "slice": "system.slice/api-gateway.service",
+                "title": "High public internet egress",
+                "detail": "Public egress at $0.1992/hr ($145.41/mo)",
+                "usdHr": 0.19919405132532117,
+                "usdMo": 145.41165746748445
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/batch-worker.service",
+            "usdHr": 0.17861178112879994,
+            "usdMo": 130.38660022402397,
+            "gco2": 7.393198486149413,
+            "water": 0.003326939318767236,
+            "cat": {
+              "compute": 0.020324380984875,
+              "memory": 0.004854736328125,
+              "storage": 0.007728364604297863,
+              "network": 0.14570429921150208
+            },
+            "svcHr": {
+              "AmazonEC2": 0.025179117313,
+              "AmazonEBS": 0.007728364604297863,
+              "AmazonS3": 0,
+              "PublicInternetEgress": 0.14570429921150208
+            },
+            "pids": [
+              {
+                "pid": 5892,
+                "comm": "batch-worker",
+                "cpuPct": 46.56215575,
+                "rssMb": 2050,
+                "usdHr": 0.17861178112879994,
+                "gco2": 7.393198486149413,
+                "water": 0.003326939318767236
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_PUBLIC_EGRESS",
+                "severity": "warning",
+                "slice": "system.slice/batch-worker.service",
+                "title": "High public internet egress",
+                "detail": "Public egress at $0.1457/hr ($106.36/mo)",
+                "usdHr": 0.14570429921150208,
+                "usdMo": 106.36413842439651
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/postgresql.service",
+            "usdHr": 0.06907398139600959,
+            "usdMo": 50.424006419087,
+            "gco2": 7.690101696016987,
+            "water": 0.0034605457632076436,
+            "cat": {
+              "compute": 0.021140587118699997,
+              "memory": 0.0021360839843750003,
+              "storage": 0.00498604168019217,
+              "network": 0.040811268612742424
+            },
+            "svcHr": {
+              "AmazonEC2": 0.023276671103075,
+              "AmazonEBS": 0.00498604168019217,
+              "AmazonRDS": 0,
+              "CrossAZTransfer": 0.040811268612742424
+            },
+            "pids": [
+              {
+                "pid": 4120,
+                "comm": "postgres",
+                "cpuPct": 29.2138418,
+                "rssMb": 514,
+                "usdHr": 0.0572110422056611,
+                "gco2": 4.638611067108259,
+                "water": 0.0020873749801987164
+              },
+              {
+                "pid": 4130,
+                "comm": "postgres-client",
+                "cpuPct": 11.810222750000001,
+                "rssMb": 258,
+                "usdHr": 0.006389403768524021,
+                "gco2": 1.8752422337401629,
+                "water": 0.0008438590051830732
+              },
+              {
+                "pid": 4124,
+                "comm": "postgres-wal",
+                "cpuPct": 7.40797925,
+                "rssMb": 130,
+                "usdHr": 0.005473535421824465,
+                "gco2": 1.1762483951685647,
+                "water": 0.000529311777825854
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_CROSS_AZ",
+                "severity": "warning",
+                "slice": "system.slice/postgresql.service",
+                "title": "Cross-AZ transfer spike",
+                "detail": "Cross-AZ egress at $0.0408/hr ($29.79/mo)",
+                "usdHr": 0.040811268612742424,
+                "usdMo": 29.79222608730197
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/nginx.service",
+            "usdHr": 0.003352241437275,
+            "usdMo": 2.44713624921075,
+            "gco2": 1.1625563443910965,
+            "water": 0.0005231503549759934,
+            "cat": {
+              "compute": 0.00319594260915,
+              "memory": 0.000156298828125,
+              "storage": 0,
+              "network": 0
+            },
+            "svcHr": {
+              "AmazonEC2": 0.003352241437275
+            },
+            "pids": [
+              {
+                "pid": 2102,
+                "comm": "nginx",
+                "cpuPct": 7.3217471000000005,
+                "rssMb": 66,
+                "usdHr": 0.003352241437275,
+                "gco2": 1.1625563443910965,
+                "water": 0.0005231503549759934
+              }
+            ],
+            "anomalies": []
+          },
+          {
+            "slice": "ssh.service",
+            "usdHr": 0.001008225843050232,
+            "usdMo": 0.7360048654266693,
+            "gco2": 0.07641011479567449,
+            "water": 0.000034384551658053516,
+            "cat": {
+              "compute": 0.000210056349375,
+              "memory": 0.000023681640625,
+              "storage": 0,
+              "network": 0.0007744878530502319
+            },
+            "svcHr": {
+              "AmazonEC2": 0.00023373799,
+              "PublicInternetEgress": 0.0007744878530502319
+            },
+            "pids": [
+              {
+                "pid": 811,
+                "comm": "sshd",
+                "cpuPct": 0.48122875,
+                "rssMb": 10,
+                "usdHr": 0.001008225843050232,
+                "gco2": 0.07641011479567449,
+                "water": 0.000034384551658053516
+              }
+            ],
+            "anomalies": []
+          }
+        ],
+        "services": [
+          {
+            "name": "PublicInternetEgress",
+            "usdHr": 0.3456728383898735,
+            "usdMo": 252.34117202460766
+          },
+          {
+            "name": "AmazonEC2",
+            "usdHr": 0.060510287860625005,
+            "usdMo": 44.17251013825625
+          },
+          {
+            "name": "CrossAZTransfer",
+            "usdHr": 0.040811268612742424,
+            "usdMo": 29.79222608730197
+          },
+          {
+            "name": "AmazonEBS",
+            "usdHr": 0.013150684931506848,
+            "usdMo": 9.6
+          },
+          {
+            "name": "AmazonRDS",
+            "usdHr": 0,
+            "usdMo": 0
+          },
+          {
+            "name": "AmazonS3",
+            "usdHr": 0,
+            "usdMo": 0
+          }
+        ],
+        "anomalies": [
+          {
+            "code": "VARANGIAN_PUBLIC_EGRESS",
+            "severity": "warning",
+            "slice": "system.slice/api-gateway.service",
+            "title": "High public internet egress",
+            "detail": "Public egress at $0.1992/hr ($145.41/mo)",
+            "usdHr": 0.19919405132532117,
+            "usdMo": 145.41165746748445
+          },
+          {
+            "code": "VARANGIAN_PUBLIC_EGRESS",
+            "severity": "warning",
+            "slice": "system.slice/batch-worker.service",
+            "title": "High public internet egress",
+            "detail": "Public egress at $0.1457/hr ($106.36/mo)",
+            "usdHr": 0.14570429921150208,
+            "usdMo": 106.36413842439651
+          },
+          {
+            "code": "VARANGIAN_CROSS_AZ",
+            "severity": "warning",
+            "slice": "system.slice/postgresql.service",
+            "title": "Cross-AZ transfer spike",
+            "detail": "Cross-AZ egress at $0.0408/hr ($29.79/mo)",
+            "usdHr": 0.040811268612742424,
+            "usdMo": 29.79222608730197
+          }
+        ]
+      }
+    },
+    {
+      "index": 59,
+      "recs": [
+        {
+          "pid": 4120,
+          "comm": "postgres",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.015949233342,
+            "memory": 0.0012194860835326835,
+            "storage": 0.0025976661593099947,
+            "network": 0.05104426480829716
+          },
+          "svcHr": {
+            "AmazonEC2": 0.017168719425532684,
+            "AmazonEBS": 0.0025976661593099947,
+            "AmazonRDS": 0,
+            "CrossAZTransfer": 0.05104426480829716
+          },
+          "usdPerHr": 0.07081065039313984,
+          "gCO2PerHr": 5.360893607678487,
+          "waterLPerHr": 0.002412402123455319
+        },
+        {
+          "pid": 4124,
+          "comm": "postgres-wal",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.0031143888042750004,
+            "memory": 0.0003101110835326836,
+            "storage": 0.0016235413495687466,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.003424499887807684,
+            "AmazonEBS": 0.0016235413495687466
+          },
+          "usdPerHr": 0.005048041237376431,
+          "gCO2PerHr": 1.0468156477902322,
+          "waterLPerHr": 0.0004710670415056045
+        },
+        {
+          "pid": 4130,
+          "comm": "postgres-client",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.00540585734085,
+            "memory": 0.0006132360835326835,
+            "storage": 0.0005411804498562489,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.006019093424382684,
+            "AmazonEBS": 0.0005411804498562489,
+            "AmazonRDS": 0
+          },
+          "usdPerHr": 0.006560273874238932,
+          "gCO2PerHr": 1.817029410828755,
+          "waterLPerHr": 0.0008176632348729398
+        },
+        {
+          "pid": 2102,
+          "comm": "nginx",
+          "slice": "system.slice/nginx.service",
+          "catHr": {
+            "compute": 0.0024644494271250004,
+            "memory": 0.00015854858353268357,
+            "storage": 0,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.0026229980106576836
+          },
+          "usdPerHr": 0.0026229980106576836,
+          "gCO2PerHr": 0.8283565044803973,
+          "waterLPerHr": 0.0003727604270161788
+        },
+        {
+          "pid": 3480,
+          "comm": "api-gateway",
+          "slice": "system.slice/api-gateway.service",
+          "catHr": {
+            "compute": 0.007227266338800001,
+            "memory": 0.0009068884272826834,
+            "storage": 0.00037882631489937423,
+            "network": 0.19032928347587585
+          },
+          "svcHr": {
+            "AmazonEC2": 0.008134154766082684,
+            "AmazonEBS": 0.00037882631489937423,
+            "PublicInternetEgress": 0.19032928347587585
+          },
+          "usdPerHr": 0.1988422645568579,
+          "gCO2PerHr": 2.4292456625256404,
+          "waterLPerHr": 0.0010931605481365383
+        },
+        {
+          "pid": 5892,
+          "comm": "batch-worker",
+          "slice": "system.slice/batch-worker.service",
+          "catHr": {
+            "compute": 0.024320313185399997,
+            "memory": 0.004856986083532684,
+            "storage": 0.008009470657872483,
+            "network": 0.17435089498758316
+          },
+          "svcHr": {
+            "AmazonEC2": 0.02917729926893268,
+            "AmazonEBS": 0.008009470657872483,
+            "AmazonS3": 0,
+            "PublicInternetEgress": 0.17435089498758316
+          },
+          "usdPerHr": 0.21153766491438833,
+          "gCO2PerHr": 8.174600540141101,
+          "waterLPerHr": 0.003678570243063496
+        },
+        {
+          "pid": 811,
+          "comm": "sshd",
+          "slice": "ssh.service",
+          "catHr": {
+            "compute": 0.000196763571225,
+            "memory": 0.000025931396032683555,
+            "storage": 0,
+            "network": 0.0007254034280776978
+          },
+          "svcHr": {
+            "AmazonEC2": 0.00022269496725768354,
+            "PublicInternetEgress": 0.0007254034280776978
+          },
+          "usdPerHr": 0.0009480983953353814,
+          "gCO2PerHr": 0.06613663168538356,
+          "waterLPerHr": 0.0000297614842584226
+        }
+      ],
+      "summary": {
+        "totals": {
+          "usdHr": 0.49636999138199456,
+          "usdDay": 11.91287979316787,
+          "usdMo": 362.35009370885604,
+          "gco2Hr": 19.723078005130002,
+          "waterHr": 0.0088753851023085,
+          "cat": {
+            "compute": 0.058678272009675,
+            "memory": 0.008091187740978785,
+            "storage": 0.013150684931506848,
+            "network": 0.41644984669983387
+          }
+        },
+        "host": {
+          "rateHr": 0.388,
+          "rateMo": 283.24,
+          "attributedHostHr": 0.06676945975065379,
+          "idleHostHr": 0.3212305402493462,
+          "externalHr": 0.4296005316313407,
+          "fullBillHr": 0.8176005316313407,
+          "fullBillMo": 596.8483880908788
+        },
+        "slices": [
+          {
+            "slice": "system.slice/batch-worker.service",
+            "usdHr": 0.21153766491438833,
+            "usdMo": 154.4224953875035,
+            "gco2": 8.174600540141101,
+            "water": 0.003678570243063496,
+            "cat": {
+              "compute": 0.024320313185399997,
+              "memory": 0.004856986083532684,
+              "storage": 0.008009470657872483,
+              "network": 0.17435089498758316
+            },
+            "svcHr": {
+              "AmazonEC2": 0.02917729926893268,
+              "AmazonEBS": 0.008009470657872483,
+              "AmazonS3": 0,
+              "PublicInternetEgress": 0.17435089498758316
+            },
+            "pids": [
+              {
+                "pid": 5892,
+                "comm": "batch-worker",
+                "cpuPct": 55.71663959999999,
+                "rssMb": 2051,
+                "usdHr": 0.21153766491438833,
+                "gco2": 8.174600540141101,
+                "water": 0.003678570243063496
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_PUBLIC_EGRESS",
+                "severity": "warning",
+                "slice": "system.slice/batch-worker.service",
+                "title": "High public internet egress",
+                "detail": "Public egress at $0.1744/hr ($127.28/mo)",
+                "usdHr": 0.17435089498758316,
+                "usdMo": 127.2761533409357
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/api-gateway.service",
+            "usdHr": 0.1988422645568579,
+            "usdMo": 145.15485312650628,
+            "gco2": 2.4292456625256404,
+            "water": 0.0010931605481365383,
+            "cat": {
+              "compute": 0.007227266338800001,
+              "memory": 0.0009068884272826834,
+              "storage": 0.00037882631489937423,
+              "network": 0.19032928347587585
+            },
+            "svcHr": {
+              "AmazonEC2": 0.008134154766082684,
+              "AmazonEBS": 0.00037882631489937423,
+              "PublicInternetEgress": 0.19032928347587585
+            },
+            "pids": [
+              {
+                "pid": 3480,
+                "comm": "api-gateway",
+                "cpuPct": 16.5573112,
+                "rssMb": 383,
+                "usdHr": 0.1988422645568579,
+                "gco2": 2.4292456625256404,
+                "water": 0.0010931605481365383
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_PUBLIC_EGRESS",
+                "severity": "warning",
+                "slice": "system.slice/api-gateway.service",
+                "title": "High public internet egress",
+                "detail": "Public egress at $0.1903/hr ($138.94/mo)",
+                "usdHr": 0.19032928347587585,
+                "usdMo": 138.94037693738937
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/postgresql.service",
+            "usdHr": 0.0824189655047552,
+            "usdMo": 60.1658448184713,
+            "gco2": 8.224738666297474,
+            "water": 0.0037011323998338633,
+            "cat": {
+              "compute": 0.024469479487125002,
+              "memory": 0.0021428332505980504,
+              "storage": 0.004762387958734991,
+              "network": 0.05104426480829716
+            },
+            "svcHr": {
+              "AmazonEC2": 0.026612312737723052,
+              "AmazonEBS": 0.004762387958734991,
+              "AmazonRDS": 0,
+              "CrossAZTransfer": 0.05104426480829716
+            },
+            "pids": [
+              {
+                "pid": 4120,
+                "comm": "postgres",
+                "cpuPct": 36.538908,
+                "rssMb": 515,
+                "usdHr": 0.07081065039313984,
+                "gco2": 5.360893607678487,
+                "water": 0.002412402123455319
+              },
+              {
+                "pid": 4130,
+                "comm": "postgres-client",
+                "cpuPct": 12.3845529,
+                "rssMb": 259,
+                "usdHr": 0.006560273874238932,
+                "gco2": 1.817029410828755,
+                "water": 0.0008176632348729398
+              },
+              {
+                "pid": 4124,
+                "comm": "postgres-wal",
+                "cpuPct": 7.13491135,
+                "rssMb": 131,
+                "usdHr": 0.005048041237376431,
+                "gco2": 1.0468156477902322,
+                "water": 0.0004710670415056045
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_CROSS_AZ",
+                "severity": "warning",
+                "slice": "system.slice/postgresql.service",
+                "title": "Cross-AZ transfer spike",
+                "detail": "Cross-AZ egress at $0.0510/hr ($37.26/mo)",
+                "usdHr": 0.05104426480829716,
+                "usdMo": 37.262313310056925
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/nginx.service",
+            "usdHr": 0.0026229980106576836,
+            "usdMo": 1.914788547780109,
+            "gco2": 0.8283565044803973,
+            "water": 0.0003727604270161788,
+            "cat": {
+              "compute": 0.0024644494271250004,
+              "memory": 0.00015854858353268357,
+              "storage": 0,
+              "network": 0
+            },
+            "svcHr": {
+              "AmazonEC2": 0.0026229980106576836
+            },
+            "pids": [
+              {
+                "pid": 2102,
+                "comm": "nginx",
+                "cpuPct": 5.6459322499999995,
+                "rssMb": 67,
+                "usdHr": 0.0026229980106576836,
+                "gco2": 0.8283565044803973,
+                "water": 0.0003727604270161788
+              }
+            ],
+            "anomalies": []
+          },
+          {
+            "slice": "ssh.service",
+            "usdHr": 0.0009480983953353814,
+            "usdMo": 0.6921118285948284,
+            "gco2": 0.06613663168538356,
+            "water": 0.0000297614842584226,
+            "cat": {
+              "compute": 0.000196763571225,
+              "memory": 0.000025931396032683555,
+              "storage": 0,
+              "network": 0.0007254034280776978
+            },
+            "svcHr": {
+              "AmazonEC2": 0.00022269496725768354,
+              "PublicInternetEgress": 0.0007254034280776978
+            },
+            "pids": [
+              {
+                "pid": 811,
+                "comm": "sshd",
+                "cpuPct": 0.45077564999999997,
+                "rssMb": 11,
+                "usdHr": 0.0009480983953353814,
+                "gco2": 0.06613663168538356,
+                "water": 0.0000297614842584226
+              }
+            ],
+            "anomalies": []
+          }
+        ],
+        "services": [
+          {
+            "name": "PublicInternetEgress",
+            "usdHr": 0.3654055818915367,
+            "usdMo": 266.7460747808218
+          },
+          {
+            "name": "AmazonEC2",
+            "usdHr": 0.06676945975065379,
+            "usdMo": 48.74170561797727
+          },
+          {
+            "name": "CrossAZTransfer",
+            "usdHr": 0.05104426480829716,
+            "usdMo": 37.262313310056925
+          },
+          {
+            "name": "AmazonEBS",
+            "usdHr": 0.013150684931506848,
+            "usdMo": 9.6
+          },
+          {
+            "name": "AmazonRDS",
+            "usdHr": 0,
+            "usdMo": 0
+          },
+          {
+            "name": "AmazonS3",
+            "usdHr": 0,
+            "usdMo": 0
+          }
+        ],
+        "anomalies": [
+          {
+            "code": "VARANGIAN_PUBLIC_EGRESS",
+            "severity": "warning",
+            "slice": "system.slice/batch-worker.service",
+            "title": "High public internet egress",
+            "detail": "Public egress at $0.1744/hr ($127.28/mo)",
+            "usdHr": 0.17435089498758316,
+            "usdMo": 127.2761533409357
+          },
+          {
+            "code": "VARANGIAN_PUBLIC_EGRESS",
+            "severity": "warning",
+            "slice": "system.slice/api-gateway.service",
+            "title": "High public internet egress",
+            "detail": "Public egress at $0.1903/hr ($138.94/mo)",
+            "usdHr": 0.19032928347587585,
+            "usdMo": 138.94037693738937
+          },
+          {
+            "code": "VARANGIAN_CROSS_AZ",
+            "severity": "warning",
+            "slice": "system.slice/postgresql.service",
+            "title": "Cross-AZ transfer spike",
+            "detail": "Cross-AZ egress at $0.0510/hr ($37.26/mo)",
+            "usdHr": 0.05104426480829716,
+            "usdMo": 37.262313310056925
+          }
+        ]
+      }
+    },
+    {
+      "index": 118,
+      "recs": [
+        {
+          "pid": 4120,
+          "comm": "postgres",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.015499836753075003,
+            "memory": 0.001226472167065367,
+            "storage": 0.0025861179572419326,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.016726308920140372,
+            "AmazonEBS": 0.0025861179572419326,
+            "AmazonRDS": 0
+          },
+          "usdPerHr": 0.019312426877382303,
+          "gCO2PerHr": 5.252491371462698,
+          "waterLPerHr": 0.002363621117158214
+        },
+        {
+          "pid": 4124,
+          "comm": "postgres-wal",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.003199942324125,
+            "memory": 0.00031709716706536715,
+            "storage": 0.001650713589728893,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.0035170394911903675,
+            "AmazonEBS": 0.001650713589728893
+          },
+          "usdPerHr": 0.005167753080919261,
+          "gCO2PerHr": 1.0843771914765743,
+          "waterLPerHr": 0.00048796973616445843
+        },
+        {
+          "pid": 4130,
+          "comm": "postgres-client",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.0054530498439,
+            "memory": 0.0006202221670653672,
+            "storage": 0.0005502378632429644,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.006073272010965368,
+            "AmazonEBS": 0.0005502378632429644,
+            "AmazonRDS": 0
+          },
+          "usdPerHr": 0.006623509874208332,
+          "gCO2PerHr": 1.8478967043029324,
+          "waterLPerHr": 0.0008315535169363197
+        },
+        {
+          "pid": 2102,
+          "comm": "nginx",
+          "slice": "system.slice/nginx.service",
+          "catHr": {
+            "compute": 0.0023645968002,
+            "memory": 0.00016553466706536711,
+            "storage": 0,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.002530131467265367
+          },
+          "usdPerHr": 0.002530131467265367,
+          "gCO2PerHr": 0.8013003290228077,
+          "waterLPerHr": 0.00036058514806026345
+        },
+        {
+          "pid": 3480,
+          "comm": "api-gateway",
+          "slice": "system.slice/api-gateway.service",
+          "catHr": {
+            "compute": 0.007438729484025,
+            "memory": 0.0009138745108153672,
+            "storage": 0.00038516650427007507,
+            "network": 0.1958981528878212
+          },
+          "svcHr": {
+            "AmazonEC2": 0.008352603994840368,
+            "AmazonEBS": 0.00038516650427007507,
+            "PublicInternetEgress": 0.1958981528878212
+          },
+          "usdPerHr": 0.20463592338693165,
+          "gCO2PerHr": 2.520791867161765,
+          "waterLPerHr": 0.0011343563402227942
+        },
+        {
+          "pid": 5892,
+          "comm": "batch-worker",
+          "slice": "system.slice/batch-worker.service",
+          "catHr": {
+            "compute": 0.023855001413625003,
+            "memory": 0.004863972167065367,
+            "storage": 0.007978449017022982,
+            "network": 0.17101516574621198
+          },
+          "svcHr": {
+            "AmazonEC2": 0.02871897358069037,
+            "AmazonEBS": 0.007978449017022982,
+            "AmazonS3": 0,
+            "PublicInternetEgress": 0.17101516574621198
+          },
+          "usdPerHr": 0.20771258834392534,
+          "gCO2PerHr": 8.083839274399969,
+          "waterLPerHr": 0.003637727673479986
+        },
+        {
+          "pid": 811,
+          "comm": "sshd",
+          "slice": "ssh.service",
+          "catHr": {
+            "compute": 0.00017964938835,
+            "memory": 0.0000329174795653671,
+            "storage": 0,
+            "network": 0.0006624385714530945
+          },
+          "svcHr": {
+            "AmazonEC2": 0.00021256686791536712,
+            "PublicInternetEgress": 0.0006624385714530945
+          },
+          "usdPerHr": 0.0008750054393684615,
+          "gCO2PerHr": 0.0608785032532504,
+          "waterLPerHr": 0.000027395326463962676
+        }
+      ],
+      "summary": {
+        "totals": {
+          "usdHr": 0.44685733847000075,
+          "usdDay": 10.724576123280018,
+          "usdMo": 326.20585708310057,
+          "gco2Hr": 19.651575241079996,
+          "waterHr": 0.008843208858486,
+          "cat": {
+            "compute": 0.05799080600730001,
+            "memory": 0.00814009032570757,
+            "storage": 0.013150684931506847,
+            "network": 0.3675757572054863
+          }
+        },
+        "host": {
+          "rateHr": 0.388,
+          "rateMo": 283.24,
+          "attributedHostHr": 0.06613089633300757,
+          "idleHostHr": 0.32186910366699245,
+          "externalHr": 0.38072644213699314,
+          "fullBillHr": 0.7687264421369931,
+          "fullBillMo": 561.170302760005
+        },
+        "slices": [
+          {
+            "slice": "system.slice/batch-worker.service",
+            "usdHr": 0.20771258834392534,
+            "usdMo": 151.6301894910655,
+            "gco2": 8.083839274399969,
+            "water": 0.003637727673479986,
+            "cat": {
+              "compute": 0.023855001413625003,
+              "memory": 0.004863972167065367,
+              "storage": 0.007978449017022982,
+              "network": 0.17101516574621198
+            },
+            "svcHr": {
+              "AmazonEC2": 0.02871897358069037,
+              "AmazonEBS": 0.007978449017022982,
+              "AmazonS3": 0,
+              "PublicInternetEgress": 0.17101516574621198
+            },
+            "pids": [
+              {
+                "pid": 5892,
+                "comm": "batch-worker",
+                "cpuPct": 54.650633250000006,
+                "rssMb": 2054,
+                "usdHr": 0.20771258834392534,
+                "gco2": 8.083839274399969,
+                "water": 0.003637727673479986
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_PUBLIC_EGRESS",
+                "severity": "warning",
+                "slice": "system.slice/batch-worker.service",
+                "title": "High public internet egress",
+                "detail": "Public egress at $0.1710/hr ($124.84/mo)",
+                "usdHr": 0.17101516574621198,
+                "usdMo": 124.84107099473475
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/api-gateway.service",
+            "usdHr": 0.20463592338693165,
+            "usdMo": 149.3842240724601,
+            "gco2": 2.520791867161765,
+            "water": 0.0011343563402227942,
+            "cat": {
+              "compute": 0.007438729484025,
+              "memory": 0.0009138745108153672,
+              "storage": 0.00038516650427007507,
+              "network": 0.1958981528878212
+            },
+            "svcHr": {
+              "AmazonEC2": 0.008352603994840368,
+              "AmazonEBS": 0.00038516650427007507,
+              "PublicInternetEgress": 0.1958981528878212
+            },
+            "pids": [
+              {
+                "pid": 3480,
+                "comm": "api-gateway",
+                "cpuPct": 17.04176285,
+                "rssMb": 386,
+                "usdHr": 0.20463592338693165,
+                "gco2": 2.520791867161765,
+                "water": 0.0011343563402227942
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_PUBLIC_EGRESS",
+                "severity": "warning",
+                "slice": "system.slice/api-gateway.service",
+                "title": "High public internet egress",
+                "detail": "Public egress at $0.1959/hr ($143.01/mo)",
+                "usdHr": 0.1958981528878212,
+                "usdMo": 143.00565160810947
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/postgresql.service",
+            "usdHr": 0.031103689832509898,
+            "usdMo": 22.705693577732227,
+            "gco2": 8.184765267242204,
+            "water": 0.003683144370258992,
+            "cat": {
+              "compute": 0.024152828921100003,
+              "memory": 0.002163791501196101,
+              "storage": 0.00478706941021379,
+              "network": 0
+            },
+            "svcHr": {
+              "AmazonEC2": 0.02631662042229611,
+              "AmazonEBS": 0.00478706941021379,
+              "AmazonRDS": 0
+            },
+            "pids": [
+              {
+                "pid": 4120,
+                "comm": "postgres",
+                "cpuPct": 35.50936255,
+                "rssMb": 518,
+                "usdHr": 0.019312426877382303,
+                "gco2": 5.252491371462698,
+                "water": 0.002363621117158214
+              },
+              {
+                "pid": 4130,
+                "comm": "postgres-client",
+                "cpuPct": 12.4926686,
+                "rssMb": 262,
+                "usdHr": 0.006623509874208332,
+                "gco2": 1.8478967043029324,
+                "water": 0.0008315535169363197
+              },
+              {
+                "pid": 4124,
+                "comm": "postgres-wal",
+                "cpuPct": 7.3309102500000005,
+                "rssMb": 134,
+                "usdHr": 0.005167753080919261,
+                "gco2": 1.0843771914765743,
+                "water": 0.00048796973616445843
+              }
+            ],
+            "anomalies": []
+          },
+          {
+            "slice": "system.slice/nginx.service",
+            "usdHr": 0.002530131467265367,
+            "usdMo": 1.846995971103718,
+            "gco2": 0.8013003290228077,
+            "water": 0.00036058514806026345,
+            "cat": {
+              "compute": 0.0023645968002,
+              "memory": 0.00016553466706536711,
+              "storage": 0,
+              "network": 0
+            },
+            "svcHr": {
+              "AmazonEC2": 0.002530131467265367
+            },
+            "pids": [
+              {
+                "pid": 2102,
+                "comm": "nginx",
+                "cpuPct": 5.4171748,
+                "rssMb": 70,
+                "usdHr": 0.002530131467265367,
+                "gco2": 0.8013003290228077,
+                "water": 0.00036058514806026345
+              }
+            ],
+            "anomalies": []
+          },
+          {
+            "slice": "ssh.service",
+            "usdHr": 0.0008750054393684615,
+            "usdMo": 0.6387539707389769,
+            "gco2": 0.0608785032532504,
+            "water": 0.000027395326463962676,
+            "cat": {
+              "compute": 0.00017964938835,
+              "memory": 0.0000329174795653671,
+              "storage": 0,
+              "network": 0.0006624385714530945
+            },
+            "svcHr": {
+              "AmazonEC2": 0.00021256686791536712,
+              "PublicInternetEgress": 0.0006624385714530945
+            },
+            "pids": [
+              {
+                "pid": 811,
+                "comm": "sshd",
+                "cpuPct": 0.4115679,
+                "rssMb": 14,
+                "usdHr": 0.0008750054393684615,
+                "gco2": 0.0608785032532504,
+                "water": 0.000027395326463962676
+              }
+            ],
+            "anomalies": []
+          }
+        ],
+        "services": [
+          {
+            "name": "PublicInternetEgress",
+            "usdHr": 0.3675757572054863,
+            "usdMo": 268.330302760005
+          },
+          {
+            "name": "AmazonEC2",
+            "usdHr": 0.06613089633300757,
+            "usdMo": 48.27555432309553
+          },
+          {
+            "name": "AmazonEBS",
+            "usdHr": 0.013150684931506847,
+            "usdMo": 9.599999999999998
+          },
+          {
+            "name": "AmazonRDS",
+            "usdHr": 0,
+            "usdMo": 0
+          },
+          {
+            "name": "AmazonS3",
+            "usdHr": 0,
+            "usdMo": 0
+          }
+        ],
+        "anomalies": [
+          {
+            "code": "VARANGIAN_PUBLIC_EGRESS",
+            "severity": "warning",
+            "slice": "system.slice/batch-worker.service",
+            "title": "High public internet egress",
+            "detail": "Public egress at $0.1710/hr ($124.84/mo)",
+            "usdHr": 0.17101516574621198,
+            "usdMo": 124.84107099473475
+          },
+          {
+            "code": "VARANGIAN_PUBLIC_EGRESS",
+            "severity": "warning",
+            "slice": "system.slice/api-gateway.service",
+            "title": "High public internet egress",
+            "detail": "Public egress at $0.1959/hr ($143.01/mo)",
+            "usdHr": 0.1958981528878212,
+            "usdMo": 143.00565160810947
+          }
+        ]
+      }
+    },
+    {
+      "index": 119,
+      "recs": [
+        {
+          "pid": 4120,
+          "comm": "postgres",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.01629418554225,
+            "memory": 0.0012265905757201838,
+            "storage": 0.0026838132513279283,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.017520776117970184,
+            "AmazonEBS": 0.0026838132513279283,
+            "AmazonRDS": 0
+          },
+          "usdPerHr": 0.02020458936929811,
+          "gCO2PerHr": 5.461666125304268,
+          "waterLPerHr": 0.0024577497563869205
+        },
+        {
+          "pid": 4124,
+          "comm": "postgres-wal",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.002959587614925,
+            "memory": 0.0003172155757201836,
+            "storage": 0.0015029354207436397,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.0032768031906451832,
+            "AmazonEBS": 0.0015029354207436397
+          },
+          "usdPerHr": 0.004779738611388824,
+          "gCO2PerHr": 0.9920274554007481,
+          "waterLPerHr": 0.0004464123549303367
+        },
+        {
+          "pid": 4130,
+          "comm": "postgres-client",
+          "slice": "system.slice/postgresql.service",
+          "catHr": {
+            "compute": 0.005262847500600001,
+            "memory": 0.0006203405757201836,
+            "storage": 0.0005367626502655856,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.005883188076320185,
+            "AmazonEBS": 0.0005367626502655856,
+            "AmazonRDS": 0
+          },
+          "usdPerHr": 0.0064199507265857705,
+          "gCO2PerHr": 1.7640596912400281,
+          "waterLPerHr": 0.0007938268610580126
+        },
+        {
+          "pid": 2102,
+          "comm": "nginx",
+          "slice": "system.slice/nginx.service",
+          "catHr": {
+            "compute": 0.002775418836525,
+            "memory": 0.00016565307572018355,
+            "storage": 0,
+            "network": 0
+          },
+          "svcHr": {
+            "AmazonEC2": 0.0029410719122451834
+          },
+          "usdPerHr": 0.0029410719122451834,
+          "gCO2PerHr": 0.9302957182901218,
+          "waterLPerHr": 0.0004186330732305547
+        },
+        {
+          "pid": 3480,
+          "comm": "api-gateway",
+          "slice": "system.slice/api-gateway.service",
+          "catHr": {
+            "compute": 0.0068522912102250005,
+            "memory": 0.0009139929194701836,
+            "storage": 0.00037573385518590994,
+            "network": 0.18045446276664734
+          },
+          "svcHr": {
+            "AmazonEC2": 0.0077662841296951834,
+            "AmazonEBS": 0.00037573385518590994,
+            "PublicInternetEgress": 0.18045446276664734
+          },
+          "usdPerHr": 0.18859648075152843,
+          "gCO2PerHr": 2.2968270912691606,
+          "waterLPerHr": 0.0010335721910711222
+        },
+        {
+          "pid": 5892,
+          "comm": "batch-worker",
+          "slice": "system.slice/batch-worker.service",
+          "catHr": {
+            "compute": 0.024552698539499998,
+            "memory": 0.004864090575720184,
+            "storage": 0.008051439753983786,
+            "network": 0.17601694911718369
+          },
+          "svcHr": {
+            "AmazonEC2": 0.029416789115220183,
+            "AmazonEBS": 0.008051439753983786,
+            "AmazonS3": 0,
+            "PublicInternetEgress": 0.17601694911718369
+          },
+          "usdPerHr": 0.21348517798638766,
+          "gCO2PerHr": 8.229846257137783,
+          "waterLPerHr": 0.003703430815712002
+        },
+        {
+          "pid": 811,
+          "comm": "sshd",
+          "slice": "ssh.service",
+          "catHr": {
+            "compute": 0.000217606053375,
+            "memory": 0.00003303588822018355,
+            "storage": 0,
+            "network": 0.0008022487163543701
+          },
+          "svcHr": {
+            "AmazonEC2": 0.0002506419415951835,
+            "PublicInternetEgress": 0.0008022487163543701
+          },
+          "usdPerHr": 0.0010528906579495537,
+          "gCO2PerHr": 0.07293961439789005,
+          "waterLPerHr": 0.000032822826479050527
+        }
+      ],
+      "summary": {
+        "totals": {
+          "usdHr": 0.43747990001538356,
+          "usdDay": 10.499517600369206,
+          "usdMo": 319.36032701123,
+          "gco2Hr": 19.747661953039998,
+          "waterHr": 0.008886447878868,
+          "cat": {
+            "compute": 0.0589146352974,
+            "memory": 0.008140919186291286,
+            "storage": 0.01315068493150685,
+            "network": 0.3572736606001854
+          }
+        },
+        "host": {
+          "rateHr": 0.388,
+          "rateMo": 283.24,
+          "attributedHostHr": 0.06705555448369128,
+          "idleHostHr": 0.32094444551630874,
+          "externalHr": 0.37042434553169223,
+          "fullBillHr": 0.7584243455316922,
+          "fullBillMo": 553.6497722381354
+        },
+        "slices": [
+          {
+            "slice": "system.slice/batch-worker.service",
+            "usdHr": 0.21348517798638766,
+            "usdMo": 155.844179930063,
+            "gco2": 8.229846257137783,
+            "water": 0.003703430815712002,
+            "cat": {
+              "compute": 0.024552698539499998,
+              "memory": 0.004864090575720184,
+              "storage": 0.008051439753983786,
+              "network": 0.17601694911718369
+            },
+            "svcHr": {
+              "AmazonEC2": 0.029416789115220183,
+              "AmazonEBS": 0.008051439753983786,
+              "AmazonS3": 0,
+              "PublicInternetEgress": 0.17601694911718369
+            },
+            "pids": [
+              {
+                "pid": 5892,
+                "comm": "batch-worker",
+                "cpuPct": 56.249023,
+                "rssMb": 2054,
+                "usdHr": 0.21348517798638766,
+                "gco2": 8.229846257137783,
+                "water": 0.003703430815712002
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_PUBLIC_EGRESS",
+                "severity": "warning",
+                "slice": "system.slice/batch-worker.service",
+                "title": "High public internet egress",
+                "detail": "Public egress at $0.1760/hr ($128.49/mo)",
+                "usdHr": 0.17601694911718369,
+                "usdMo": 128.4923728555441
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/api-gateway.service",
+            "usdHr": 0.18859648075152843,
+            "usdMo": 137.67543094861577,
+            "gco2": 2.2968270912691606,
+            "water": 0.0010335721910711222,
+            "cat": {
+              "compute": 0.0068522912102250005,
+              "memory": 0.0009139929194701836,
+              "storage": 0.00037573385518590994,
+              "network": 0.18045446276664734
+            },
+            "svcHr": {
+              "AmazonEC2": 0.0077662841296951834,
+              "AmazonEBS": 0.00037573385518590994,
+              "PublicInternetEgress": 0.18045446276664734
+            },
+            "pids": [
+              {
+                "pid": 3480,
+                "comm": "api-gateway",
+                "cpuPct": 15.698261650000001,
+                "rssMb": 386,
+                "usdHr": 0.18859648075152843,
+                "gco2": 2.2968270912691606,
+                "water": 0.0010335721910711222
+              }
+            ],
+            "anomalies": [
+              {
+                "code": "VARANGIAN_PUBLIC_EGRESS",
+                "severity": "warning",
+                "slice": "system.slice/api-gateway.service",
+                "title": "High public internet egress",
+                "detail": "Public egress at $0.1805/hr ($131.73/mo)",
+                "usdHr": 0.18045446276664734,
+                "usdMo": 131.73175781965256
+              }
+            ]
+          },
+          {
+            "slice": "system.slice/postgresql.service",
+            "usdHr": 0.031404278707272706,
+            "usdMo": 22.925123456309077,
+            "gco2": 8.217753271945044,
+            "water": 0.00369798897237527,
+            "cat": {
+              "compute": 0.024516620657775,
+              "memory": 0.002164146727160551,
+              "storage": 0.004723511322337154,
+              "network": 0
+            },
+            "svcHr": {
+              "AmazonEC2": 0.02668076738493555,
+              "AmazonEBS": 0.004723511322337154,
+              "AmazonRDS": 0
+            },
+            "pids": [
+              {
+                "pid": 4120,
+                "comm": "postgres",
+                "cpuPct": 37.3291765,
+                "rssMb": 518,
+                "usdHr": 0.02020458936929811,
+                "gco2": 5.461666125304268,
+                "water": 0.0024577497563869205
+              },
+              {
+                "pid": 4130,
+                "comm": "postgres-client",
+                "cpuPct": 12.0569244,
+                "rssMb": 262,
+                "usdHr": 0.0064199507265857705,
+                "gco2": 1.7640596912400281,
+                "water": 0.0007938268610580126
+              },
+              {
+                "pid": 4124,
+                "comm": "postgres-wal",
+                "cpuPct": 6.78026945,
+                "rssMb": 134,
+                "usdHr": 0.004779738611388824,
+                "gco2": 0.9920274554007481,
+                "water": 0.0004464123549303367
+              }
+            ],
+            "anomalies": []
+          },
+          {
+            "slice": "system.slice/nginx.service",
+            "usdHr": 0.0029410719122451834,
+            "usdMo": 2.146982495938984,
+            "gco2": 0.9302957182901218,
+            "water": 0.0004186330732305547,
+            "cat": {
+              "compute": 0.002775418836525,
+              "memory": 0.00016565307572018355,
+              "storage": 0,
+              "network": 0
+            },
+            "svcHr": {
+              "AmazonEC2": 0.0029410719122451834
+            },
+            "pids": [
+              {
+                "pid": 2102,
+                "comm": "nginx",
+                "cpuPct": 6.3583478499999995,
+                "rssMb": 70,
+                "usdHr": 0.0029410719122451834,
+                "gco2": 0.9302957182901218,
+                "water": 0.0004186330732305547
+              }
+            ],
+            "anomalies": []
+          },
+          {
+            "slice": "ssh.service",
+            "usdHr": 0.0010528906579495537,
+            "usdMo": 0.7686101803031742,
+            "gco2": 0.07293961439789005,
+            "water": 0.000032822826479050527,
+            "cat": {
+              "compute": 0.000217606053375,
+              "memory": 0.00003303588822018355,
+              "storage": 0,
+              "network": 0.0008022487163543701
+            },
+            "svcHr": {
+              "AmazonEC2": 0.0002506419415951835,
+              "PublicInternetEgress": 0.0008022487163543701
+            },
+            "pids": [
+              {
+                "pid": 811,
+                "comm": "sshd",
+                "cpuPct": 0.49852474999999996,
+                "rssMb": 14,
+                "usdHr": 0.0010528906579495537,
+                "gco2": 0.07293961439789005,
+                "water": 0.000032822826479050527
+              }
+            ],
+            "anomalies": []
+          }
+        ],
+        "services": [
+          {
+            "name": "PublicInternetEgress",
+            "usdHr": 0.3572736606001854,
+            "usdMo": 260.80977223813534
+          },
+          {
+            "name": "AmazonEC2",
+            "usdHr": 0.06705555448369128,
+            "usdMo": 48.95055477309464
+          },
+          {
+            "name": "AmazonEBS",
+            "usdHr": 0.01315068493150685,
+            "usdMo": 9.600000000000001
+          },
+          {
+            "name": "AmazonRDS",
+            "usdHr": 0,
+            "usdMo": 0
+          },
+          {
+            "name": "AmazonS3",
+            "usdHr": 0,
+            "usdMo": 0
+          }
+        ],
+        "anomalies": [
+          {
+            "code": "VARANGIAN_PUBLIC_EGRESS",
+            "severity": "warning",
+            "slice": "system.slice/batch-worker.service",
+            "title": "High public internet egress",
+            "detail": "Public egress at $0.1760/hr ($128.49/mo)",
+            "usdHr": 0.17601694911718369,
+            "usdMo": 128.4923728555441
+          },
+          {
+            "code": "VARANGIAN_PUBLIC_EGRESS",
+            "severity": "warning",
+            "slice": "system.slice/api-gateway.service",
+            "title": "High public internet egress",
+            "detail": "Public egress at $0.1805/hr ($131.73/mo)",
+            "usdHr": 0.18045446276664734,
+            "usdMo": 131.73175781965256
+          }
+        ]
+      }
+    }
+  ]
+}
