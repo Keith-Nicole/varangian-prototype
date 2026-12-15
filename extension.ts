@@ -1,4 +1,4 @@
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+﻿// eslint-disable-next-line @typescript-eslint/no-var-requires
 import * as vscode from 'vscode';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
@@ -9,6 +9,8 @@ import { estimate, summarize } from './src/estimator';
 // Contract v1.0 adapter: the ONLY place legacy estimator fields are mapped to
 // docs/FRONTEND-OUTPUT-CONTRACT.md shapes. Webviews/editors consume its output.
 import * as contract from './src/mock-contract';
+import { ReplaySource } from './src/replay/replaySource';
+import type { ReplayMessage } from './src/replay/replaySource';
 import cfg = require('./src/config');
 import type {
   HostProfile,
@@ -71,7 +73,10 @@ const S: ExtensionState = {
   audit: [], nextEventId: 1, pending: new Map(), nextId: 1
 };
 
+type DataSourceMode = 'mock' | 'replay';
+
 let transport: MockTransport | undefined;
+let replay: ReplaySource | undefined;
 let panel: vscode.WebviewPanel | undefined;
 let sidebarProvider: LazyWebviewProvider;
 let panelProvider: LazyWebviewProvider;
@@ -114,6 +119,11 @@ const matchSlice = (slices: readonly Slice[], token: string): Slice | undefined 
   );
 };
 
+function dataSourceMode(): DataSourceMode {
+  const v = vscode.workspace.getConfiguration('varangian').get<string>('dataSource', 'mock');
+  return v === 'replay' ? 'replay' : 'mock';
+}
+
 function demoState(): DemoState {
   return transport && typeof transport.getDemoState === 'function'
     ? transport.getDemoState() : { spike: false, overrides: {} };
@@ -125,10 +135,77 @@ function addLog(kind: string, text: string): void {
 }
 
 // ---------- transport ----------
+function disconnectActiveSource(): void {
+  if (transport) { transport.removeAllListeners(); transport.disconnect(); transport = undefined; }
+  if (replay) { replay.removeAllListeners(); replay.disconnect(); replay = undefined; }
+}
+
+function onReplayMessage(m: ReplayMessage): void {
+  if (m.type === 'host_banner') {
+    S.host_banner = m.host_banner;
+    S.profile = null;
+    S.rate = null;
+    S.rates = null;
+    pushAll();
+    return;
+  }
+  S.host_banner = m.host_banner;
+  S.contract_snapshot = m.cost_snapshot;
+  S.batch = null;
+  S.recs = [];
+  S.summary = null;
+  S.seqGaps = m.cost_snapshot.connection.seq_gaps;
+  S.droppedFrames = m.cost_snapshot.connection.dropped_frames;
+  S.bad = m.cost_snapshot.connection.malformed_lines;
+  const t = m.cost_snapshot.totals.workloads_only;
+  const c = t as unknown as { compute_usd_hr: number; memory_usd_hr: number; storage_usd_hr: number; network_usd_hr: number };
+  S.history.push({
+    t: m.cost_snapshot.timestamp_ms,
+    compute: c.compute_usd_hr,
+    memory: c.memory_usd_hr,
+    storage: c.storage_usd_hr,
+    network: c.network_usd_hr,
+    anomaly: m.cost_snapshot.warnings.some(w => w.severity !== 'info')
+  });
+  if (S.history.length > 60) S.history.shift();
+  pushAll();
+}
+
 function connect(): void {
   clearTimeout(S.retryTimer);
-  if (transport) { transport.removeAllListeners(); transport.disconnect(); }
+  disconnectActiveSource();
   S.pending.clear();
+  S.bad = 0;
+  S.droppedFrames = 0;
+  S.seqGaps = 0;
+  S.lastSeq = null;
+
+  const mode = dataSourceMode();
+  if (mode === 'replay') {
+    S.isMock = false;
+    replay = new ReplaySource({
+      fixturePath: path.join(ext.extensionPath, 'fixtures', 'replay', 'varangian_sample_v1.bin'),
+      protoPath: path.join(ext.extensionPath, 'proto', 'varangian.proto')
+    });
+    replay.on('message', onReplayMessage);
+    replay.on('end', () => { addLog('REPLAY', 'Replay ended'); pushAll(); });
+    S.connected = true;
+    S.connState = 'connected';
+    S.retryInMs = null;
+    S.manualClose = false;
+    addLog('CONNECTED', 'Opened replay fixture (proto to cost engine)');
+    void replay.connect().catch((e: unknown) => {
+      const msg = e instanceof Error ? e.message : String(e);
+      S.connected = false;
+      S.connState = 'disconnected';
+      addLog('ERROR', 'Replay load failed: ' + msg);
+      vscode.window.showErrorMessage('Varangian replay failed: ' + msg);
+      pushAll();
+    });
+    pushAll();
+    return;
+  }
+
   transport = new MockTransport();
   S.isMock = !!transport.isMock;
   transport.on('message', onMessage);
@@ -139,14 +216,13 @@ function connect(): void {
     S.retryInMs = S.manualClose ? null : 3000;
     S.manualClose = false;
     S.pending.clear();
-    // Any request still pending when the stream closes has missed its ack.
     for (const ev of S.audit) {
       if (ev.status === 'pending') {
         ev.status = 'timeout';
         ev.rejection_reason = `No RemediationAck within ${ev.timeout_ms} ms (stream closed)`;
       }
     }
-    addLog('DISCONNECTED', S.connState === 'reconnecting' ? 'Daemon unreachable — retrying in 3s' : 'Daemon disconnected');
+    addLog('DISCONNECTED', S.connState === 'reconnecting' ? 'Daemon unreachable - retrying in 3s' : 'Daemon disconnected');
     pushAll();
     clearTimeout(S.retryTimer);
     if (S.connState === 'reconnecting') S.retryTimer = setTimeout(connect, 3000);
@@ -257,7 +333,7 @@ async function remediate(arg?: string | RemediateArg): Promise<void> {
     const pick = await vscode.window.showQuickPick(
       slices.map(g => ({
         label: g.cgroup_path,
-        description: `${usd(g.direct_usd_hr)}/hr (${usdMo(g.projected_monthly_usd)}/mo) · ${g.scope}`
+        description: `${usd(g.direct_usd_hr)}/hr (${usdMo(g.projected_monthly_usd)}/mo) Â· ${g.scope}`
       })),
       { title: 'Choose a cgroup slice' }
     );
@@ -424,10 +500,10 @@ function updateStatus(): void {
     status.text = `$(pulse) ${usd(work.direct_usd_hr)}/hr`;
     status.backgroundColor = nWarn ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     status.tooltip = [
-      `Workload burn: ${usd(work.direct_usd_hr)}/hr · ${usdMo(work.projected_monthly_usd)}/mo`,
+      `Workload burn: ${usd(work.direct_usd_hr)}/hr Â· ${usdMo(work.projected_monthly_usd)}/mo`,
       `System overhead: ${usd(sys.direct_usd_hr)}/hr`,
       nWarn ? `${nWarn} active engine warning${nWarn > 1 ? 's' : ''}` : 'No active engine warnings',
-      `Carbon: ${Number(env.gco2eq_hr || 0).toFixed(1)} gCO₂eq/hr · Water: ${Number(env.water_liters_hr || 0).toFixed(2)} L/hr`,
+      `Carbon: ${Number(env.gco2eq_hr || 0).toFixed(1)} gCOâ‚‚eq/hr Â· Water: ${Number(env.water_liters_hr || 0).toFixed(2)} L/hr`,
       'Click to open FinOps Studio'
     ].join('\n');
   } else if (S.connected) {
@@ -440,8 +516,8 @@ function updateStatus(): void {
       : '$(debug-disconnect) Varangian: Disconnected';
     status.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
     status.tooltip = S.connState === 'reconnecting'
-      ? `Daemon offline — retrying in ${Math.ceil((S.retryInMs || 0) / 1000)}s`
-      : 'Daemon offline — click to open FinOps Studio or reconnect';
+      ? `Daemon offline â€” retrying in ${Math.ceil((S.retryInMs || 0) / 1000)}s`
+      : 'Daemon offline â€” click to open FinOps Studio or reconnect';
   }
 }
 
@@ -479,11 +555,11 @@ function paintEditors(editors: readonly vscode.TextEditor[]): void {
         : hasAnom ? 'anom' : 'live';
       const env = g?.environmental;
       // When state is not paused/none, matchSlice found a slice, so g is defined.
-      const text = state === 'paused' ? '\u00a0paused · daemon offline\u00a0'
+      const text = state === 'paused' ? '\u00a0paused Â· daemon offline\u00a0'
         : state === 'none' ? '\u00a0no telemetry for this slice\u00a0'
         : hasAnom
-          ? `\u00a0${usd(g!.direct_usd_hr)}/hr · ${usdMo(g!.projected_monthly_usd)}/mo · ${Number(env?.gco2eq_hr || 0).toFixed(1)} gCO₂e/hr · ⚠ ${warns[0].code}\u00a0`
-          : `\u00a0${usd(g!.direct_usd_hr)}/hr · ${usdMo(g!.projected_monthly_usd)}/mo · ${Number(env?.gco2eq_hr || 0).toFixed(1)} gCO₂e/hr${g!.scope === 'system' ? ' · system' : ''}\u00a0`;
+          ? `\u00a0${usd(g!.direct_usd_hr)}/hr Â· ${usdMo(g!.projected_monthly_usd)}/mo Â· ${Number(env?.gco2eq_hr || 0).toFixed(1)} gCOâ‚‚e/hr Â· âš  ${warns[0].code}\u00a0`
+          : `\u00a0${usd(g!.direct_usd_hr)}/hr Â· ${usdMo(g!.projected_monthly_usd)}/mo Â· ${Number(env?.gco2eq_hr || 0).toFixed(1)} gCOâ‚‚e/hr${g!.scope === 'system' ? ' Â· system' : ''}\u00a0`;
       const st = STATE_STYLE[state];
       ranges[state].push(line.range);
       pills.push({
@@ -534,13 +610,13 @@ class VarangianCodeLens implements vscode.CodeLensProvider {
     for (const { line, token } of findMarkers(doc)) {
       const g = matchSlice(slices, token);
       if (!S.connected) {
-        lenses.push(new vscode.CodeLens(line.range, { title: '$(debug-disconnect) Varangian offline — Connect', command: 'varangian.connect' }));
+        lenses.push(new vscode.CodeLens(line.range, { title: '$(debug-disconnect) Varangian offline â€” Connect', command: 'varangian.connect' }));
         continue;
       }
       if (!g) continue;
       const env = g.environmental;
       lenses.push(new vscode.CodeLens(line.range, {
-        title: `$(graph) ${usd(g.direct_usd_hr)}/hr (${usdMo(g.projected_monthly_usd)}/mo) · ${Number(env.gco2eq_hr || 0).toFixed(1)} gCO₂eq/hr · ${Number(env.water_liters_hr || 0).toFixed(2)} L/hr`,
+        title: `$(graph) ${usd(g.direct_usd_hr)}/hr (${usdMo(g.projected_monthly_usd)}/mo) Â· ${Number(env.gco2eq_hr || 0).toFixed(1)} gCOâ‚‚eq/hr Â· ${Number(env.water_liters_hr || 0).toFixed(2)} L/hr`,
         command: 'varangian.openConsole'
       }));
       if (g.remediable) {
@@ -582,19 +658,19 @@ function provideHover(doc: vscode.TextDocument, pos: vscode.Position): vscode.Ho
   const md = new vscode.MarkdownString('', true);
   md.isTrusted = true;
   if (!S.connected) {
-    md.appendMarkdown(`**Project Varangian** — Daemon disconnected.\n\n[$(plug) Connect](command:varangian.connect)`);
+    md.appendMarkdown(`**Project Varangian** â€” Daemon disconnected.\n\n[$(plug) Connect](command:varangian.connect)`);
     return new vscode.Hover(md, line.range);
   }
   if (!g) {
-    md.appendMarkdown(`**Project Varangian** — No live telemetry matched \`${m[1]}\`.`);
+    md.appendMarkdown(`**Project Varangian** â€” No live telemetry matched \`${m[1]}\`.`);
     return new vscode.Hover(md, line.range);
   }
   md.appendMarkdown(`### $(shield) ${g.cgroup_path}\n\n`);
   const warns = sliceWarnings(snap, g).filter(w => w.severity !== 'info');
   if (warns.length) {
-    md.appendMarkdown(`$(warning) **${warns[0].code}** — ${warns[0].message}\n\n`);
+    md.appendMarkdown(`$(warning) **${warns[0].code}** â€” ${warns[0].message}\n\n`);
   }
-  md.appendMarkdown(`| Category | Hourly | Monthly (×730h) |\n| :--- | ---: | ---: |\n`);
+  md.appendMarkdown(`| Category | Hourly | Monthly (Ã—730h) |\n| :--- | ---: | ---: |\n`);
   const catRows: [string, keyof CategoryTotals][] = [
     ['Compute', 'compute_usd_hr'],
     ['Memory', 'memory_usd_hr'],
@@ -608,7 +684,7 @@ function provideHover(doc: vscode.TextDocument, pos: vscode.Position): vscode.Ho
   md.appendMarkdown(`| **Total (direct)** | **\`${usd(g.direct_usd_hr)}/hr\`** | **\`${usdMo(g.projected_monthly_usd)}/mo\`** |\n`);
   md.appendMarkdown(`| Amortized (host share) | \`${usd(g.amortized_usd_hr)}/hr\` | \`${usdMo(g.amortized_usd_hr * cfg.hoursPerMonth)}/mo\` |\n\n`);
   const env = g.environmental;
-  md.appendMarkdown(`GreenOps: \`${Number(env.gco2eq_hr || 0).toFixed(1)} gCO₂eq/hr\` · \`${Number(env.water_liters_hr || 0).toFixed(2)} L/hr\` · ${g.scope} scope\n\n`);
+  md.appendMarkdown(`GreenOps: \`${Number(env.gco2eq_hr || 0).toFixed(1)} gCOâ‚‚eq/hr\` Â· \`${Number(env.water_liters_hr || 0).toFixed(2)} L/hr\` Â· ${g.scope} scope\n\n`);
   if (g.remediable) {
     const remArg = encodeURIComponent(JSON.stringify([g.cgroup_path]));
     md.appendMarkdown(`[$(graph) Open FinOps Studio](command:varangian.openConsole) &nbsp;|&nbsp; [$(zap) Remediate Slice](command:varangian.remediate?${remArg})`);
@@ -688,3 +764,9 @@ export function deactivate(): void {
   for (const p of S.pending.values()) clearTimeout(p.timeoutHandle);
   if (transport) { transport.removeAllListeners(); transport.disconnect(); }
 }
+
+
+
+
+
+
