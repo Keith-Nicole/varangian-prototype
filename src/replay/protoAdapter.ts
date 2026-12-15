@@ -1,4 +1,4 @@
-﻿import type { BatchInput, HostInput, MountInput, ProcessTelemetryInput } from 'varangian-cost-engine';
+import type { BatchInput, HostInput, MountInput, ProcessTelemetryInput } from 'varangian-cost-engine';
 import { SCHEMA_VERSION, toDecimalString, toSafeNumber } from './protoDecode';
 import type { RawHostProfile, RawProcessMetric, RawTelemetrySnapshot } from './protoDecode';
 

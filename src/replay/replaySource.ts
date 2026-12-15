@@ -1,9 +1,9 @@
-﻿import * as fs from 'fs';
+import * as fs from 'fs';
 import * as path from 'path';
 import { EventEmitter } from 'events';
 import { CostEngine, PricingStore } from 'varangian-cost-engine';
 import type { CostSnapshot as EngineCostSnapshot, HostBanner as EngineHostBanner } from 'varangian-cost-engine';
-import { decodeReplayFile } from './protoDecode';
+import { decodeReplayFile, resolveReplayExtensionRoot } from './protoDecode';
 import { toBatchInput, toHostInput, snapshotTimestampMs } from './protoAdapter';
 import { toContractCostSnapshot, toContractHostBanner } from './contractCheck';
 
@@ -41,7 +41,8 @@ export class ReplaySource extends EventEmitter {
 
   constructor(options: ReplaySourceOptions = {}) {
     super();
-    this.fixturePath = options.fixturePath ?? path.join(__dirname, '..', '..', 'fixtures', 'replay', 'varangian_sample_v1.bin');
+    const root = resolveReplayExtensionRoot();
+    this.fixturePath = options.fixturePath ?? path.join(root, 'fixtures', 'replay', 'varangian_sample_v1.bin');
     this.protoPath = options.protoPath;
     this.loop = options.loop ?? true;
     this.realtime = options.realtime ?? true;

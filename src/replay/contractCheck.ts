@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   CostSnapshot as EngineCostSnapshot,
   HostBanner as EngineHostBanner,
 } from 'varangian-cost-engine';

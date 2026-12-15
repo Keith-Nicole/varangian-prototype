@@ -1,8 +1,18 @@
-﻿import * as fs from 'fs';
+import * as fs from 'fs';
 import * as path from 'path';
 import * as protobuf from 'protobufjs';
 
 export const SCHEMA_VERSION = '1.0' as const;
+
+export function resolveReplayExtensionRoot(): string {
+  // Works from both TS source (src/replay -> ../.. = root) and compiled output
+  // (out/src/replay -> ../../.. = root). Avoid process.cwd().
+  const candidate2 = path.resolve(__dirname, '..', '..');
+  if (fs.existsSync(path.join(candidate2, 'proto', 'varangian.proto'))) return candidate2;
+  const candidate3 = path.resolve(__dirname, '..', '..', '..');
+  if (fs.existsSync(path.join(candidate3, 'proto', 'varangian.proto'))) return candidate3;
+  return candidate2;
+}
 
 export interface RawStorageMount {
   device: string;
@@ -92,7 +102,7 @@ export interface DecodedReplay {
   droppedFrames: number;
 }
 
-const DEFAULT_PROTO_PATH = path.join(__dirname, '..', '..', 'proto', 'varangian.proto');
+const DEFAULT_PROTO_PATH = path.join(resolveReplayExtensionRoot(), 'proto', 'varangian.proto');
 
 let serverMessageTypePromise: Promise<protobuf.Type> | undefined;
 
