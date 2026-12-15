@@ -1,4 +1,4 @@
-﻿// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 import * as vscode from 'vscode';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
@@ -94,6 +94,13 @@ const webviewRoots = (): vscode.Uri[] => [
   vscode.Uri.file(path.join(ext.extensionPath, WEBVIEW_OUT))
 ];
 const lineDeco: Record<EditorState, vscode.TextEditorDecorationType> = {} as Record<EditorState, vscode.TextEditorDecorationType>;
+let output: vscode.OutputChannel | undefined;
+
+function logLine(msg: string): void {
+  const line = `[${clock()}] ${msg}`;
+  console.log(line);
+  if (output) output.appendLine(line);
+}
 
 const STATE_STYLE: Record<EditorState, { fg: string; border: string }> = {
   live:   { fg: 'editorInlayHint.foreground', border: 'textLink.foreground' },
@@ -171,41 +178,7 @@ function onReplayMessage(m: ReplayMessage): void {
   pushAll();
 }
 
-function connect(): void {
-  clearTimeout(S.retryTimer);
-  disconnectActiveSource();
-  S.pending.clear();
-  S.bad = 0;
-  S.droppedFrames = 0;
-  S.seqGaps = 0;
-  S.lastSeq = null;
-
-  const mode = dataSourceMode();
-  if (mode === 'replay') {
-    S.isMock = false;
-    replay = new ReplaySource({
-      fixturePath: path.join(ext.extensionPath, 'fixtures', 'replay', 'varangian_sample_v1.bin'),
-      protoPath: path.join(ext.extensionPath, 'proto', 'varangian.proto')
-    });
-    replay.on('message', onReplayMessage);
-    replay.on('end', () => { addLog('REPLAY', 'Replay ended'); pushAll(); });
-    S.connected = true;
-    S.connState = 'connected';
-    S.retryInMs = null;
-    S.manualClose = false;
-    addLog('CONNECTED', 'Opened replay fixture (proto to cost engine)');
-    void replay.connect().catch((e: unknown) => {
-      const msg = e instanceof Error ? e.message : String(e);
-      S.connected = false;
-      S.connState = 'disconnected';
-      addLog('ERROR', 'Replay load failed: ' + msg);
-      vscode.window.showErrorMessage('Varangian replay failed: ' + msg);
-      pushAll();
-    });
-    pushAll();
-    return;
-  }
-
+function connectMock(): void {
   transport = new MockTransport();
   S.isMock = !!transport.isMock;
   transport.on('message', onMessage);
@@ -232,8 +205,61 @@ function connect(): void {
   S.retryInMs = null;
   S.manualClose = false;
   addLog('CONNECTED', 'Opened mock stream to /run/varangian/daemon.sock');
+  logLine('Mock source connected');
   transport.connect();
   pushAll();
+}
+
+function connect(): void {
+  clearTimeout(S.retryTimer);
+  disconnectActiveSource();
+  S.pending.clear();
+  S.bad = 0;
+  S.droppedFrames = 0;
+  S.seqGaps = 0;
+  S.lastSeq = null;
+
+  const mode = dataSourceMode();
+  if (mode === 'replay') {
+    const fixturePath = path.join(ext.extensionPath, 'fixtures', 'replay', 'varangian_sample_v1.bin');
+    const protoPath = path.join(ext.extensionPath, 'proto', 'varangian.proto');
+    logLine(`data source=replay fixture=${fixturePath} proto=${protoPath}`);
+    try {
+      S.isMock = false;
+      replay = new ReplaySource({ fixturePath, protoPath });
+      replay.on('message', onReplayMessage);
+      replay.on('end', () => { addLog('REPLAY', 'Replay ended'); pushAll(); });
+      addLog('CONNECTING', 'Loading replay fixture (proto to cost engine)');
+      void replay.connect().then(() => {
+        S.connected = true;
+        S.connState = 'connected';
+        S.retryInMs = null;
+        S.manualClose = false;
+        addLog('CONNECTED', 'Opened replay fixture (proto to cost engine)');
+        logLine('Replay source connected');
+        pushAll();
+      }).catch((e: unknown) => {
+        const detail = e instanceof Error ? `${e.message}${e.stack ? `\n${e.stack}` : ''}` : String(e);
+        logLine(`Replay load failed; falling back to mock. ${detail}`);
+        addLog('ERROR', 'Replay load failed; falling back to mock: ' + (e instanceof Error ? e.message : String(e)));
+        void vscode.window.showErrorMessage('Varangian replay failed; falling back to mock. See "Varangian" output for details.');
+        disconnectActiveSource();
+        connectMock();
+      });
+      pushAll();
+      return;
+    } catch (e: unknown) {
+      const detail = e instanceof Error ? `${e.message}${e.stack ? `\n${e.stack}` : ''}` : String(e);
+      logLine(`Replay initialization failed; falling back to mock. ${detail}`);
+      addLog('ERROR', 'Replay init failed; falling back to mock: ' + (e instanceof Error ? e.message : String(e)));
+      void vscode.window.showErrorMessage('Varangian replay init failed; falling back to mock. See "Varangian" output for details.');
+      disconnectActiveSource();
+      // fall through to mock
+    }
+  }
+
+  logLine(`data source=mock`);
+  connectMock();
 }
 
 function disconnect(): void {
@@ -333,7 +359,7 @@ async function remediate(arg?: string | RemediateArg): Promise<void> {
     const pick = await vscode.window.showQuickPick(
       slices.map(g => ({
         label: g.cgroup_path,
-        description: `${usd(g.direct_usd_hr)}/hr (${usdMo(g.projected_monthly_usd)}/mo) Â· ${g.scope}`
+        description: `${usd(g.direct_usd_hr)}/hr (${usdMo(g.projected_monthly_usd)}/mo) Ã‚Â· ${g.scope}`
       })),
       { title: 'Choose a cgroup slice' }
     );
@@ -500,10 +526,10 @@ function updateStatus(): void {
     status.text = `$(pulse) ${usd(work.direct_usd_hr)}/hr`;
     status.backgroundColor = nWarn ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     status.tooltip = [
-      `Workload burn: ${usd(work.direct_usd_hr)}/hr Â· ${usdMo(work.projected_monthly_usd)}/mo`,
+      `Workload burn: ${usd(work.direct_usd_hr)}/hr Ã‚Â· ${usdMo(work.projected_monthly_usd)}/mo`,
       `System overhead: ${usd(sys.direct_usd_hr)}/hr`,
       nWarn ? `${nWarn} active engine warning${nWarn > 1 ? 's' : ''}` : 'No active engine warnings',
-      `Carbon: ${Number(env.gco2eq_hr || 0).toFixed(1)} gCOâ‚‚eq/hr Â· Water: ${Number(env.water_liters_hr || 0).toFixed(2)} L/hr`,
+      `Carbon: ${Number(env.gco2eq_hr || 0).toFixed(1)} gCOÃ¢â€šâ€šeq/hr Ã‚Â· Water: ${Number(env.water_liters_hr || 0).toFixed(2)} L/hr`,
       'Click to open FinOps Studio'
     ].join('\n');
   } else if (S.connected) {
@@ -516,8 +542,8 @@ function updateStatus(): void {
       : '$(debug-disconnect) Varangian: Disconnected';
     status.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
     status.tooltip = S.connState === 'reconnecting'
-      ? `Daemon offline â€” retrying in ${Math.ceil((S.retryInMs || 0) / 1000)}s`
-      : 'Daemon offline â€” click to open FinOps Studio or reconnect';
+      ? `Daemon offline Ã¢â‚¬â€ retrying in ${Math.ceil((S.retryInMs || 0) / 1000)}s`
+      : 'Daemon offline Ã¢â‚¬â€ click to open FinOps Studio or reconnect';
   }
 }
 
@@ -555,11 +581,11 @@ function paintEditors(editors: readonly vscode.TextEditor[]): void {
         : hasAnom ? 'anom' : 'live';
       const env = g?.environmental;
       // When state is not paused/none, matchSlice found a slice, so g is defined.
-      const text = state === 'paused' ? '\u00a0paused Â· daemon offline\u00a0'
+      const text = state === 'paused' ? '\u00a0paused Ã‚Â· daemon offline\u00a0'
         : state === 'none' ? '\u00a0no telemetry for this slice\u00a0'
         : hasAnom
-          ? `\u00a0${usd(g!.direct_usd_hr)}/hr Â· ${usdMo(g!.projected_monthly_usd)}/mo Â· ${Number(env?.gco2eq_hr || 0).toFixed(1)} gCOâ‚‚e/hr Â· âš  ${warns[0].code}\u00a0`
-          : `\u00a0${usd(g!.direct_usd_hr)}/hr Â· ${usdMo(g!.projected_monthly_usd)}/mo Â· ${Number(env?.gco2eq_hr || 0).toFixed(1)} gCOâ‚‚e/hr${g!.scope === 'system' ? ' Â· system' : ''}\u00a0`;
+          ? `\u00a0${usd(g!.direct_usd_hr)}/hr Ã‚Â· ${usdMo(g!.projected_monthly_usd)}/mo Ã‚Â· ${Number(env?.gco2eq_hr || 0).toFixed(1)} gCOÃ¢â€šâ€še/hr Ã‚Â· Ã¢Å¡Â  ${warns[0].code}\u00a0`
+          : `\u00a0${usd(g!.direct_usd_hr)}/hr Ã‚Â· ${usdMo(g!.projected_monthly_usd)}/mo Ã‚Â· ${Number(env?.gco2eq_hr || 0).toFixed(1)} gCOÃ¢â€šâ€še/hr${g!.scope === 'system' ? ' Ã‚Â· system' : ''}\u00a0`;
       const st = STATE_STYLE[state];
       ranges[state].push(line.range);
       pills.push({
@@ -610,13 +636,13 @@ class VarangianCodeLens implements vscode.CodeLensProvider {
     for (const { line, token } of findMarkers(doc)) {
       const g = matchSlice(slices, token);
       if (!S.connected) {
-        lenses.push(new vscode.CodeLens(line.range, { title: '$(debug-disconnect) Varangian offline â€” Connect', command: 'varangian.connect' }));
+        lenses.push(new vscode.CodeLens(line.range, { title: '$(debug-disconnect) Varangian offline Ã¢â‚¬â€ Connect', command: 'varangian.connect' }));
         continue;
       }
       if (!g) continue;
       const env = g.environmental;
       lenses.push(new vscode.CodeLens(line.range, {
-        title: `$(graph) ${usd(g.direct_usd_hr)}/hr (${usdMo(g.projected_monthly_usd)}/mo) Â· ${Number(env.gco2eq_hr || 0).toFixed(1)} gCOâ‚‚eq/hr Â· ${Number(env.water_liters_hr || 0).toFixed(2)} L/hr`,
+        title: `$(graph) ${usd(g.direct_usd_hr)}/hr (${usdMo(g.projected_monthly_usd)}/mo) Ã‚Â· ${Number(env.gco2eq_hr || 0).toFixed(1)} gCOÃ¢â€šâ€šeq/hr Ã‚Â· ${Number(env.water_liters_hr || 0).toFixed(2)} L/hr`,
         command: 'varangian.openConsole'
       }));
       if (g.remediable) {
@@ -658,19 +684,19 @@ function provideHover(doc: vscode.TextDocument, pos: vscode.Position): vscode.Ho
   const md = new vscode.MarkdownString('', true);
   md.isTrusted = true;
   if (!S.connected) {
-    md.appendMarkdown(`**Project Varangian** â€” Daemon disconnected.\n\n[$(plug) Connect](command:varangian.connect)`);
+    md.appendMarkdown(`**Project Varangian** Ã¢â‚¬â€ Daemon disconnected.\n\n[$(plug) Connect](command:varangian.connect)`);
     return new vscode.Hover(md, line.range);
   }
   if (!g) {
-    md.appendMarkdown(`**Project Varangian** â€” No live telemetry matched \`${m[1]}\`.`);
+    md.appendMarkdown(`**Project Varangian** Ã¢â‚¬â€ No live telemetry matched \`${m[1]}\`.`);
     return new vscode.Hover(md, line.range);
   }
   md.appendMarkdown(`### $(shield) ${g.cgroup_path}\n\n`);
   const warns = sliceWarnings(snap, g).filter(w => w.severity !== 'info');
   if (warns.length) {
-    md.appendMarkdown(`$(warning) **${warns[0].code}** â€” ${warns[0].message}\n\n`);
+    md.appendMarkdown(`$(warning) **${warns[0].code}** Ã¢â‚¬â€ ${warns[0].message}\n\n`);
   }
-  md.appendMarkdown(`| Category | Hourly | Monthly (Ã—730h) |\n| :--- | ---: | ---: |\n`);
+  md.appendMarkdown(`| Category | Hourly | Monthly (Ãƒâ€”730h) |\n| :--- | ---: | ---: |\n`);
   const catRows: [string, keyof CategoryTotals][] = [
     ['Compute', 'compute_usd_hr'],
     ['Memory', 'memory_usd_hr'],
@@ -684,7 +710,7 @@ function provideHover(doc: vscode.TextDocument, pos: vscode.Position): vscode.Ho
   md.appendMarkdown(`| **Total (direct)** | **\`${usd(g.direct_usd_hr)}/hr\`** | **\`${usdMo(g.projected_monthly_usd)}/mo\`** |\n`);
   md.appendMarkdown(`| Amortized (host share) | \`${usd(g.amortized_usd_hr)}/hr\` | \`${usdMo(g.amortized_usd_hr * cfg.hoursPerMonth)}/mo\` |\n\n`);
   const env = g.environmental;
-  md.appendMarkdown(`GreenOps: \`${Number(env.gco2eq_hr || 0).toFixed(1)} gCOâ‚‚eq/hr\` Â· \`${Number(env.water_liters_hr || 0).toFixed(2)} L/hr\` Â· ${g.scope} scope\n\n`);
+  md.appendMarkdown(`GreenOps: \`${Number(env.gco2eq_hr || 0).toFixed(1)} gCOÃ¢â€šâ€šeq/hr\` Ã‚Â· \`${Number(env.water_liters_hr || 0).toFixed(2)} L/hr\` Ã‚Â· ${g.scope} scope\n\n`);
   if (g.remediable) {
     const remArg = encodeURIComponent(JSON.stringify([g.cgroup_path]));
     md.appendMarkdown(`[$(graph) Open FinOps Studio](command:varangian.openConsole) &nbsp;|&nbsp; [$(zap) Remediate Slice](command:varangian.remediate?${remArg})`);
@@ -715,7 +741,22 @@ function pushAll(): void {
 
 export function activate(context: vscode.ExtensionContext): void {
   ext = context;
-  shellTemplate = fs.readFileSync(path.join(ext.extensionPath, 'media', 'console.html'), 'utf8');
+  output = vscode.window.createOutputChannel('Varangian');
+  context.subscriptions.push(output);
+  const mode = dataSourceMode();
+  const replayFixture = path.join(ext.extensionPath, 'fixtures', 'replay', 'varangian_sample_v1.bin');
+  const replayProto = path.join(ext.extensionPath, 'proto', 'varangian.proto');
+  logLine(`Activating Varangian (extensionPath=${ext.extensionPath})`);
+  logLine(`data source: ${mode} (fixture=${replayFixture}, proto=${replayProto})`);
+
+  try {
+    shellTemplate = fs.readFileSync(path.join(ext.extensionPath, 'media', 'console.html'), 'utf8');
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    logLine(`Failed to read console.html: ${msg}`);
+    void vscode.window.showErrorMessage(`Varangian: failed to load UI template: ${msg}`);
+    shellTemplate = '<html><body>Varangian UI template missing.</body></html>';
+  }
 
   status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   status.command = 'varangian.openConsole';
@@ -738,7 +779,8 @@ export function activate(context: vscode.ExtensionContext): void {
   codeLens = new VarangianCodeLens();
 
   context.subscriptions.push(
-    status, diags, deco, lineDeco.live, lineDeco.anom, lineDeco.none, lineDeco.muted, lineDeco.paused,
+    status, diags, deco,
+    lineDeco.live, lineDeco.anom, lineDeco.none, lineDeco.muted, lineDeco.paused,
     vscode.window.registerWebviewViewProvider('varangian.sidebar', sidebarProvider),
     vscode.window.registerWebviewViewProvider('varangian.panel', panelProvider),
     vscode.languages.registerCodeLensProvider({ scheme: 'file' }, codeLens),
@@ -755,7 +797,17 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   updateStatus();
-  connect();
+  try {
+    connect();
+  } catch (e: unknown) {
+    const detail = e instanceof Error ? `${e.message}${e.stack ? `\n${e.stack}` : ''}` : String(e);
+    logLine(`Connect failed during activation: ${detail}`);
+    void vscode.window.showErrorMessage('Varangian failed to start data source. See "Varangian" output for details.');
+    try { disconnectActiveSource(); connectMock(); } catch (fallbackErr: unknown) {
+      const msg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
+      logLine(`Mock fallback also failed: ${msg}`);
+    }
+  }
 }
 
 export function deactivate(): void {
@@ -764,6 +816,7 @@ export function deactivate(): void {
   for (const p of S.pending.values()) clearTimeout(p.timeoutHandle);
   if (transport) { transport.removeAllListeners(); transport.disconnect(); }
 }
+
 
 
 

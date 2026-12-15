@@ -1,7 +1,8 @@
-﻿import assert = require('assert');
+import assert = require('assert');
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
-import { decodeReplayFile, decodeLengthPrefixedFrames, toDecimalString } from '../src/replay/protoDecode';
+import { decodeReplayFile, decodeLengthPrefixedFrames, toDecimalString, resolveReplayExtensionRoot } from '../src/replay/protoDecode';
 import { toHostInput, toBatchInput, fnv1a64Decimal } from '../src/replay/protoAdapter';
 import { ReplaySource } from '../src/replay/replaySource';
 import { toContractCostSnapshot, toContractHostBanner } from '../src/replay/contractCheck';
@@ -154,6 +155,27 @@ void (async () => {
   const tot = snapMsg.cost_snapshot.totals.workloads_only.direct_usd_hr + snapMsg.cost_snapshot.totals.system_overhead.direct_usd_hr + snapMsg.cost_snapshot.totals.host_reconciliation.idle_host_usd_hr;
   assert.ok(Math.abs(tot - 0.392) < 1e-6);
   rs.disconnect();
+
+  // Regression: compiled-out default paths must not depend on cwd or TS source layout.
+  const extRoot = resolveReplayExtensionRoot();
+  assert(fs.existsSync(path.join(extRoot, 'fixtures', 'replay', 'varangian_sample_v1.bin')), 'resolved replay fixture exists');
+  assert(fs.existsSync(path.join(extRoot, 'proto', 'varangian.proto')), 'resolved proto exists');
+  const cwdBefore = process.cwd();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'varangian-replay-'));
+  try {
+    process.chdir(tmp);
+    const rsDefault = new ReplaySource({ realtime: false, loop: false });
+    const msgs2: unknown[] = [];
+    rsDefault.on('message', (m: unknown) => msgs2.push(m));
+    await rsDefault.connect();
+    await new Promise((r) => setTimeout(r, 20));
+    const hasSnap = msgs2.some((m) => typeof m === 'object' && m !== null && (m as { type?: unknown }).type === 'replay_snapshot');
+    assert(hasSnap, 'default-path replay emits snapshot when cwd is different');
+    rsDefault.disconnect();
+  } finally {
+    process.chdir(cwdBefore);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 
   console.log('OK: replay decode/adapter/engine golden tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });
