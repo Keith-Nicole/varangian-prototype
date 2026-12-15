@@ -1,0 +1,258 @@
+// Vendored from varangian-daemon (commit 9e5a05f) on 2026-12-15. Do not edit; re-copy when Juno updates it.
+syntax = "proto3";
+
+package varangian.v1;
+
+// Framing rule over /run/varangian/daemon.sock (and SSH stream-local tunnel):
+// Every message is prefixed with a 4-byte big-endian unsigned integer (u32 BE)
+// giving the exact byte length of the serialized Protobuf payload that follows.
+
+// ---------- Server -> Client ----------
+
+message ServerMessage {
+  string protocol_version = 1; // "1.0"
+  oneof payload {
+    HostProfile host_profile = 2;
+    TelemetrySnapshot telemetry = 3;
+    StreamNotice stream_notice = 4;
+    CommandResponse command_response = 5;
+    DaemonStatus daemon_status = 6;
+    WorkloadList workload_list = 7;
+    WatchFilterStatus watch_filter_status = 8;
+    PassivePolicyList passive_policy_list = 9;
+    RemediationEvent remediation_event = 10;
+    SessionConfigStatus session_config_status = 11;
+  }
+}
+
+message FeatureFlags {
+  bool imds_discovery = 1;
+  bool storage_mounts = 2;
+  bool system_overview = 3;
+  bool cgroup_metrics = 4;
+  bool process_metrics = 5;
+  bool filter_os_units = 6;
+  bool watch_filtering = 7;
+  bool active_remediation = 8;
+  bool passive_remediation = 9;
+  bool allow_cpu_quota = 10;
+  bool allow_memory_high = 11;
+  bool allow_kill_cgroup = 12;
+  bool remediation_dry_run = 13;
+  bool ebpf_cpu = 14;
+  bool ebpf_storage = 15;
+  bool ebpf_network = 16;
+}
+
+message HostProfile {
+  optional string hostname = 1;
+  optional uint32 cpu_cores = 2;
+  optional double total_ram_gb = 3;
+  bool btf_available = 4;
+  string discovery_mode = 5; // "aws-imdsv2", "local-fallback", or "disabled"
+  optional string instance_id = 6;
+  optional string instance_type = 7;
+  optional string region = 8;
+  optional string availability_zone = 9;
+  repeated StorageMount storage_mounts = 10;
+  repeated string warnings = 11;
+  optional string kernel_release = 12;
+  string daemon_version = 13;
+  string active_backend = 14; // "procfs" or "ebpf"
+  bool remediation_enabled = 15;
+  optional string remediation_slice = 16;
+  FeatureFlags features = 17;
+}
+
+message StorageMount {
+  string device = 1;
+  string mount_point = 2;
+  string fs_type = 3;
+  string storage_class = 4; // "block" or "nfs"
+  optional uint32 dev_major = 5;
+  optional uint32 dev_minor = 6;
+}
+
+message TelemetrySnapshot {
+  uint64 timestamp_unix_ms = 1;
+  uint64 interval_ms = 2;
+  SystemOverview system_overview = 3;
+  repeated CgroupMetric cgroup_summaries = 4;
+  repeated ProcessMetric active_processes = 5;
+  repeated string warnings = 6;
+  string collector_backend = 7; // "procfs" or "ebpf"
+}
+
+message SystemOverview {
+  optional double total_cpu_percent = 1;
+  optional double used_ram_gb = 2;
+  optional double total_ram_gb = 3;
+  optional double ram_used_percent = 4;
+  optional double load_avg_1m = 5;
+  optional double load_avg_5m = 6;
+}
+
+message CgroupMetric {
+  string cgroup = 1;
+  uint32 process_count = 2;
+  double total_cpu_percent = 3;
+  double total_rss_mb = 4;
+}
+
+message ProcessMetric {
+  uint32 pid = 1;
+  uint64 start_time_ticks = 2;
+  string name = 3;
+  double cpu_percent = 4;
+  double rss_mb = 5;
+  string cgroup = 6;
+}
+
+message StreamNotice {
+  string event = 1; // e.g., "frames_dropped"
+  uint64 dropped_frames = 2;
+}
+
+message CommandResponse {
+  string request_id = 1;
+  bool ok = 2;
+  int32 error_code = 3; // 0 when ok == true
+  string message = 4;
+}
+
+message DaemonStatus {
+  string request_id = 1;
+  string daemon_version = 2;
+  string active_backend = 3; // "procfs" or "ebpf"
+  uint64 uptime_secs = 4;
+  uint32 active_clients = 5;
+  bool btf_available = 6;
+  optional string kernel_release = 7;
+  bool remediation_enabled = 8;
+  optional string remediation_slice = 9;
+  uint32 active_passive_policies = 10;
+  FeatureFlags features = 11;
+}
+
+message WorkloadInfo {
+  string cgroup = 1;
+  string display_name = 2;
+  uint32 process_count = 3;
+  double total_cpu_percent = 4;
+  double total_rss_mb = 5;
+  bool remediable = 6;
+  bool watched = 7;
+}
+
+message WorkloadList {
+  string request_id = 1;
+  repeated WorkloadInfo workloads = 2;
+}
+
+message WatchFilterStatus {
+  string request_id = 1;
+  repeated string watched_cgroups = 2; // Empty = default unfiltered overview
+}
+
+message SessionConfigStatus {
+  string request_id = 1;
+  repeated string watched_cgroups = 2;
+  bool include_system_overview = 3;
+  bool include_cgroup_summaries = 4;
+  bool include_active_processes = 5;
+  bool include_remediation_events = 6;
+  uint32 max_items = 7;
+}
+
+message PassivePolicy {
+  string policy_id = 1;
+  string target_cgroup = 2;
+  optional double max_cpu_percent = 3;
+  optional double max_rss_mb = 4;
+  uint32 breach_intervals = 5; // Consecutive ticks above threshold before acting
+  uint32 cooldown_secs = 6;    // Minimum seconds between automatic triggers
+  string action = 7;           // "set_cpu_quota", "set_memory_high", or "kill_cgroup"
+  optional double action_cpu_quota_percent = 8;
+  optional uint64 action_memory_high_bytes = 9;
+  bool enabled = 10;
+}
+
+message PassivePolicyList {
+  string request_id = 1;
+  repeated PassivePolicy policies = 2;
+}
+
+message RemediationEvent {
+  uint64 timestamp_unix_ms = 1;
+  string trigger_source = 2;       // "active" or "passive"
+  string request_or_policy_id = 3;
+  string target_cgroup = 4;
+  string action = 5;               // "set_cpu_quota", "set_memory_high", "kill_cgroup"
+  bool ok = 6;
+  uint64 latency_us = 7;
+  string detail = 8;
+}
+
+// ---------- Client -> Server ----------
+
+message ClientMessage {
+  string protocol_version = 1; // "1.0"
+  string request_id = 2;
+  oneof command {
+    PingRequest ping = 3;
+    StatusRequest status = 4;
+    ListWorkloadsRequest list_workloads = 5;
+    SetWatchFilterRequest set_watch_filter = 6;
+    SetCpuQuotaRequest set_cpu_quota = 7;
+    SetMemoryHighRequest set_memory_high = 8;
+    KillCgroupRequest kill_cgroup = 9;
+    SetPassivePolicyRequest set_passive_policy = 10;
+    ClearPassivePolicyRequest clear_passive_policy = 11;
+    ListPassivePoliciesRequest list_passive_policies = 12;
+    SetSessionConfigRequest set_session_config = 13;
+  }
+}
+
+message PingRequest {}
+
+message StatusRequest {}
+
+message ListWorkloadsRequest {}
+
+message SetWatchFilterRequest {
+  repeated string cgroups = 1; // Empty list clears filter back to unfiltered overview
+}
+
+message SetSessionConfigRequest {
+  repeated string watched_cgroups = 1; // Empty = unfiltered overview
+  optional bool include_system_overview = 2;
+  optional bool include_cgroup_summaries = 3;
+  optional bool include_active_processes = 4;
+  optional bool include_remediation_events = 5;
+  optional uint32 max_items = 6; // Clamped to 1..=50
+}
+
+message SetCpuQuotaRequest {
+  string target_cgroup = 1;
+  optional double quota_percent = 2; // Omit to clear quota ("max")
+  uint64 period_us = 3;              // 0 defaults to 100000 (100ms)
+}
+
+message SetMemoryHighRequest {
+  string target_cgroup = 1;
+  optional uint64 limit_bytes = 2; // Omit to clear limit ("max")
+}
+
+message KillCgroupRequest {
+  string target_cgroup = 1;
+}
+
+message SetPassivePolicyRequest {
+  PassivePolicy policy = 1;
+}
+
+message ClearPassivePolicyRequest {
+  string policy_id = 1;
+}
+
+message ListPassivePoliciesRequest {}

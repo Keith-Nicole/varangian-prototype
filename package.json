@@ -115,5 +115,9 @@
     "@types/vscode": "1.85.0",
     "@vscode/codicons": "0.0.46-24",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "protobufjs": "^8.8.1",
+    "varangian-cost-engine": "file:../varangian-cloud-costing-engine"
   }
 }

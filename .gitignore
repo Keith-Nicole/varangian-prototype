@@ -9,3 +9,7 @@ node_modules/
 out/
 build/
 *.tsbuildinfo
+
+scratch-*.js
+scratch-*.txt
+scratch-*.json
