@@ -13,3 +13,5 @@ build/
 scratch-*.js
 scratch-*.txt
 scratch-*.json
+
+demo/.vscode/
