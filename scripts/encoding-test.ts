@@ -13,15 +13,16 @@ const files = execSync('git ls-files', { encoding: 'utf8' })
 
 const textExt = /\.(ts|tsx|js|mjs|cjs|json|md|html|css|yml|yaml|txt|proto|tf|svg|xml|ps1|sh)$/i;
 
-// Mojibake markers as decoded UTF-8 strings (avoid embedding the raw mojibake):
-// U+00E2 followed by U+20AC (common prefix of "â€¦", "â€”", "â‚‚", "â†’", "âš ")
-const e2_20ac = String.fromCharCode(0x00E2, 0x20AC);
-// U+00C2 followed by a symbol/punctuation/symbol-range char (common "Â·", "Â ", "Â×")
-const c2BeforeSymbol = /\u00C2[\u00A0-\u00BF\u00D7\u00F7!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/g;
+// Mojibake markers built from code points (avoid embedding raw mojibake literals in this source).
+// Marker A: U+00E2 followed by U+20AC (common prefix of mojibake for ellipsis/em dash/sub2/arrow/warning).
+const e2_20ac = String.fromCharCode(0x00e2, 0x20ac);
+// Marker B: U+00C2 followed by symbol/punctuation in common mojibake (middot/NBSP/multiply etc.).
+const c2BeforeSymbol = new RegExp(String.fromCharCode(0x00c2) + '[\\u00A0-\\u00BF\\u00D7\\u00F7!"#$%&\'()*+,\\-./:;<=>?@\\[\\\\]^_`{|}~]', 'g');
 
 const bad: string[] = [];
 
 for (const f of files) {
+  if (f === 'scripts/encoding-test.ts') continue; // this file defines marker code points/text
   if (!textExt.test(f) && f !== 'package.json') continue;
   const buf = readFileSync(f);
   if (buf.includes(0)) continue; // binary
@@ -32,10 +33,10 @@ for (const f of files) {
     }
   }
 
-  const s = buf.toString('utf8');
+  const text = buf.toString('utf8');
   const hits: string[] = [];
-  if (s.includes(e2_20ac)) hits.push('U+00E2 U+20AC');
-  const c2 = s.match(c2BeforeSymbol);
+  if (text.includes(e2_20ac)) hits.push('U+00E2 U+20AC');
+  const c2 = text.match(c2BeforeSymbol);
   if (c2) hits.push(`U+00C2+symbol(${[...new Set(c2)].join(',')})`);
   if (hits.length) bad.push(`${f}: ${hits.join(' ; ')}`);
 }

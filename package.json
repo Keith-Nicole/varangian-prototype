@@ -16,9 +16,10 @@
         "watch": "tsc -b --watch",
         "clean": "tsc -b --clean",
         "fixtures": "npm run build && node out/scripts/generate-fixtures.js",
-        "test": "npm run build && node out/scripts/smoke-test.js && node out/scripts/replay-test.js && node out/scripts/encoding-test.js",
+        "test": "npm run build && node out/scripts/smoke-test.js && node out/scripts/replay-test.js && node out/scripts/replay-view-test.js && node out/scripts/replay-ui-render-test.js && node out/scripts/encoding-test.js",
         "test:ui": "npm run build && node out/scripts/ui-render-test.js",
-        "test:encoding": "node out/scripts/encoding-test.js"
+        "test:encoding": "node out/scripts/encoding-test.js",
+        "test:replay-view": "node out/scripts/replay-view-test.js"
     },
     "contributes": {
         "viewsContainers": {

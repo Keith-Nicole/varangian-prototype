@@ -153,6 +153,8 @@ function onReplayMessage(m: ReplayMessage): void {
     S.profile = null;
     S.rate = null;
     S.rates = null;
+    if (!S.contract_snapshot) S.contract_snapshot = contract.buildCostSnapshot(S, cfg, m.host_banner);
+    logLine(`Replay banner emitted (instance_type=${m.host_banner.instance_type}, discovery_mode=${m.host_banner.discovery_mode})`);
     pushAll();
     return;
   }
@@ -175,6 +177,9 @@ function onReplayMessage(m: ReplayMessage): void {
     anomaly: m.cost_snapshot.warnings.some(w => w.severity !== 'info')
   });
   if (S.history.length > 60) S.history.shift();
+  if (m.cost_snapshot.seq % 5 === 0) {
+    logLine(`Replay snapshot pushed (seq=${m.cost_snapshot.seq}, workload $/hr=${m.cost_snapshot.totals.workloads_only.direct_usd_hr.toFixed(4)})`);
+  }
   pushAll();
 }
 
@@ -476,6 +481,8 @@ class LazyWebviewProvider {
     // Visibility-gated IPC: push a fresh snapshot immediately when revealed; stay silent while hidden.
     webviewView.onDidChangeVisibility(() => { if (webviewView.visible) this.post(); });
     webviewView.onDidDispose(() => { this._view = null; });
+    logLine(`View resolved (${this.viewName})`);
+    this.post();
   }
   post(payloads?: contract.ViewPayloads): void {
     if (!this._view || !this._view.visible) return;
@@ -724,6 +731,9 @@ function provideHover(doc: vscode.TextDocument, pos: vscode.Position): vscode.Ho
 // Build the contract envelope once per tick so webviews, CodeLens, Hover and
 // decorations all read the same host_banner / cost_snapshot / audit events.
 function ensureContract(): void {
+  // Replay source emits contract-shaped host_banner/cost_snapshot directly.
+  // Do not overwrite them with the mock placeholder builder.
+  if (!S.isMock && replay) return;
   S.host_banner = contract.buildHostBanner(S.profile, S.rate, S.rates, cfg);
   S.contract_snapshot = contract.buildCostSnapshot(S, cfg, S.host_banner);
 }
@@ -814,7 +824,7 @@ export function deactivate(): void {
   if (paintTimer) clearTimeout(paintTimer);
   clearTimeout(S.retryTimer);
   for (const p of S.pending.values()) clearTimeout(p.timeoutHandle);
-  if (transport) { transport.removeAllListeners(); transport.disconnect(); }
+  disconnectActiveSource();
 }
 
 
