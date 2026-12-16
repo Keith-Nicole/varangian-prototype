@@ -1,4 +1,4 @@
-﻿// Full Dashboard Webview â€” Project Varangian FinOps Studio (contract v1.0, surgical DOM + Canvas).
+// Full Dashboard Webview — Project Varangian FinOps Studio (contract v1.0, surgical DOM + Canvas).
 (function () {
   // DOM boundary: static ids below come from the template; a missing node is a
   // wiring bug that should fail loudly (the pre-migration code did the same).
@@ -34,8 +34,8 @@
         <span class="brand-mark">${UI.icon('shield', 'ic-lg')}</span>
         <div style="min-width:0">
           <div class="brand-name">Varangian <span class="brand-dim">FinOps Studio</span></div>
-          <div class="brand-sub" id="db-host">Connecting to host telemetryâ€¦</div>
-          <div class="pricing-line" id="db-pricing">Pricing provenance pendingâ€¦</div>
+          <div class="brand-sub" id="db-host">Connecting to host telemetry…</div>
+          <div class="pricing-line" id="db-pricing">Pricing provenance pending…</div>
         </div>
       </div>
       <div class="toolbar">
@@ -84,11 +84,11 @@
 
         <div class="grid-kpis">
           <div class="card">
-            <div class="card-title"><span>Workload burn (direct)</span><span class="hint">Projected Ã—730h</span></div>
+            <div class="card-title"><span>Workload burn (direct)</span><span class="hint">Projected ×730h</span></div>
             <div class="kpi-val num" id="kpi-hr">$0.0000/hr</div>
             <div class="kpi-sub">
               <span class="num" id="kpi-day">$0.00/day</span>
-              <span class="dot-sep">Â·</span>
+              <span class="dot-sep">·</span>
               <span class="num" id="kpi-mo">$0.00/mo</span>
             </div>
             <div class="kpi-sub"><span class="num muted" id="ov-system">System overhead $0.0000/hr</span></div>
@@ -104,25 +104,25 @@
               <div class="mini-stat"><div class="k">Public IPv4</div><div class="v num" id="kpi-ipv4">$0.00</div></div>
             </div>
             <div class="recon-list" id="ov-recon"></div>
-            <div class="kpi-sub"><span class="num muted" id="kpi-used-host">$0.00 used</span><span class="dot-sep">Â·</span><span class="num muted" id="kpi-ext-host">$0.00 NAT/IPv4</span></div>
+            <div class="kpi-sub"><span class="num muted" id="kpi-used-host">$0.00 used</span><span class="dot-sep">·</span><span class="num muted" id="kpi-ext-host">$0.00 NAT/IPv4</span></div>
           </div>
 
           <div class="card">
             <div class="card-title"><span>Primary workload driver</span><span class="hint num" id="kpi-top-share">0%</span></div>
-            <div class="kpi-val truncate" style="font-size:20px" id="kpi-top-slice">â€”</div>
+            <div class="kpi-val truncate" style="font-size:20px" id="kpi-top-slice">—</div>
             <div class="kpi-sub">
               <span class="num" id="kpi-top-val">$0.0000/hr</span>
-              <span class="dot-sep">Â·</span>
-              <span id="kpi-top-cat">â€”</span>
+              <span class="dot-sep">·</span>
+              <span id="kpi-top-cat">—</span>
             </div>
           </div>
 
           <div class="card">
             <div class="card-title"><span>GreenOps footprint</span><button class="sort-btn" data-jump="carbon">Details</button></div>
-            <div class="kpi-val num" id="kpi-co2">0.0 gCOâ‚‚/hr</div>
+            <div class="kpi-val num" id="kpi-co2">0.0 gCO₂/hr</div>
             <div class="kpi-sub">
               <span class="num" id="kpi-water">0.00 L/hr water</span>
-              <span class="dot-sep">Â·</span>
+              <span class="dot-sep">·</span>
               <span class="num" id="kpi-pids">0 processes</span>
             </div>
           </div>
@@ -130,7 +130,7 @@
 
         <div class="card">
           <div class="card-title">
-            <span>Cost burn timeline <span class="hint">60-tick window Â· hover to inspect</span></span>
+            <span>Cost burn timeline <span class="hint">60-tick window · hover to inspect</span></span>
             <span class="legend">${UI.legendHtml()} <span class="leg-item"><span class="swatch-anom"></span><span>Warning</span></span></span>
           </div>
           <div class="chart-box">
@@ -180,7 +180,7 @@
         </details>
 
         <p class="foot-note">
-          <b>Allocation model:</b> 9:1 compute/memory split (90% EC2 rate â†’ vCPU, 10% â†’ memory). Storage apportions provisioned gp3 cost by IOPS share. Network bills outbound TX on <code>PublicInternetEgress</code> and <code>CrossAZTransfer</code>. <b>Workload burn</b> excludes system overhead; <b>Host reconciliation</b> shows provisioned, NAT, public IPv4 and idle capacity. Protected system slices are denylisted from remediation.
+          <b>Allocation model:</b> 9:1 compute/memory split (90% EC2 rate → vCPU, 10% → memory). Storage apportions provisioned gp3 cost by IOPS share. Network bills outbound TX on <code>PublicInternetEgress</code> and <code>CrossAZTransfer</code>. <b>Workload burn</b> excludes system overhead; <b>Host reconciliation</b> shows provisioned, NAT, public IPv4 and idle capacity. Protected system slices are denylisted from remediation.
         </p>
       </section>
 
@@ -189,7 +189,7 @@
         <div class="filter-bar">
           <div class="search-wrap">
             ${UI.icon('search', 'ic-sm')}
-            <input class="search-input" id="pr-search" type="search" placeholder="Filter by slice, process, tgid, process_key, or AWS serviceâ€¦" aria-label="Filter processes">
+            <input class="search-input" id="pr-search" type="search" placeholder="Filter by slice, process, tgid, process_key, or AWS service…" aria-label="Filter processes">
           </div>
           <span class="pill num" id="pr-count">0 processes</span>
           <span class="pill num muted" id="pr-ts">--:--:--</span>
@@ -206,7 +206,7 @@
                 <th class="num"><button class="sort-btn" data-sort="pid">PID</button></th>
                 <th>Process</th>
                 <th class="num" id="pr-cost-head"><button class="sort-btn" data-sort="usd">Direct /hr</button></th>
-                <th class="num"><button class="sort-btn" data-sort="cpu">CPU % / Î” ns</button></th>
+                <th class="num"><button class="sort-btn" data-sort="cpu">CPU % / Δ ns</button></th>
                 <th class="num"><button class="sort-btn" data-sort="rss">RSS memory</button></th>
                 <th class="num">Disk R / W (ops)</th>
                 <th class="num">Net TX / RX</th>
@@ -224,8 +224,8 @@
         <div class="grid-kpis">
           <div class="card">
             <div class="card-title"><span class="kpi-label">${UI.icon('cloud', 'label-ic')} Carbon rate</span></div>
-            <div class="kpi-val num" id="cb-co2">0.0 gCOâ‚‚eq/hr</div>
-            <div class="kpi-sub num" id="cb-co2-mo">0.0 kgCOâ‚‚eq/mo</div>
+            <div class="kpi-val num" id="cb-co2">0.0 gCO₂eq/hr</div>
+            <div class="kpi-sub num" id="cb-co2-mo">0.0 kgCO₂eq/mo</div>
           </div>
           <div class="card">
             <div class="card-title"><span class="kpi-label">${UI.icon('beaker', 'label-ic')} Water rate</span></div>
@@ -234,13 +234,13 @@
           </div>
           <div class="card">
             <div class="card-title"><span class="kpi-label">${UI.icon('graph', 'label-ic')} Grid carbon intensity</span></div>
-            <div class="kpi-val num" id="cb-grid">â€”</div>
+            <div class="kpi-val num" id="cb-grid">—</div>
             <div class="kpi-sub" id="cb-src">environmental.source_label</div>
           </div>
           <div class="card">
-            <div class="card-title"><span class="kpi-label">${UI.icon('flame', 'label-ic')} PUE <span class="dot-sep">Â·</span> ${UI.icon('beaker', 'label-ic')} WUE <span class="dot-sep">Â·</span> ${UI.icon('zap', 'label-ic')} Power envelope</span></div>
-            <div class="kpi-val num" style="font-size:20px" id="cb-pue">â€”</div>
-            <div class="kpi-sub num" id="cb-watts">â€”</div>
+            <div class="card-title"><span class="kpi-label">${UI.icon('flame', 'label-ic')} PUE <span class="dot-sep">·</span> ${UI.icon('beaker', 'label-ic')} WUE <span class="dot-sep">·</span> ${UI.icon('zap', 'label-ic')} Power envelope</span></div>
+            <div class="kpi-val num" style="font-size:20px" id="cb-pue">—</div>
+            <div class="kpi-sub num" id="cb-watts">—</div>
           </div>
         </div>
         <div class="card">
@@ -252,7 +252,7 @@
             </table>
           </div>
         </div>
-        <p class="foot-note"><b>Energy model:</b> <code>E = [(Pmin Â· share + (Pmax âˆ’ Pmin) Â· util) Â· PUE] Â· Î”t</code>. Carbon = <code>E Â· gridIntensity</code>; Water = <code>E Â· WUE</code>. Environmental figures are placeholder mock values.</p>
+        <p class="foot-note"><b>Energy model:</b> <code>E = [(Pmin · share + (Pmax − Pmin) · util) · PUE] · Δt</code>. Carbon = <code>E · gridIntensity</code>; Water = <code>E · WUE</code>. Environmental figures are placeholder mock values.</p>
       </section>
 
       <!-- TAB 4: REMEDIATION & AUDIT -->
@@ -272,7 +272,7 @@
             <p class="foot-note">Protected slices are <b>denylisted</b> system slices. Try remediating <code>ssh.service</code> to verify the <code>-32001 target_protected</code> rejection.</p>
           </div>
           <div class="card">
-            <div class="card-title"><span>Remediation &amp; stream audit</span><span class="hint">last 30 events Â· 5000 ms timeout</span></div>
+            <div class="card-title"><span>Remediation &amp; stream audit</span><span class="hint">last 30 events · 5000 ms timeout</span></div>
             <div class="table-wrap">
               <table>
                 <thead><tr><th>ID</th><th>Action</th><th>Status</th><th>Target</th><th>Kernel / value</th><th class="num">Latency</th><th>Detail</th></tr></thead>
@@ -285,8 +285,8 @@
     </main>
 
     <footer class="overhead-bar">
-      <span>Varangian Â· zero-build visibility-gated frontend Â· contract v1.0</span>
-      <span class="num" id="db-overhead">Patch 0.00 ms Â· 0 B IPC</span>
+      <span>Varangian · zero-build visibility-gated frontend · contract v1.0</span>
+      <span class="num" id="db-overhead">Patch 0.00 ms · 0 B IPC</span>
     </footer>
   `;
 
@@ -371,7 +371,7 @@
     UI.setText($('kpi-hr'), UI.usdHr(work.direct_usd_hr) + '/hr');
     UI.setText($('kpi-day'), UI.usdDay((work.direct_usd_hr || 0) * 24) + '/day');
     UI.setText($('kpi-mo'), UI.usdMo(work.projected_monthly_usd) + '/mo');
-    UI.setText(el.ovSystem, `System overhead ${UI.usdHr(sys.direct_usd_hr)}/hr Â· ${UI.usdMo(sys.projected_monthly_usd)}/mo`);
+    UI.setText(el.ovSystem, `System overhead ${UI.usdHr(sys.direct_usd_hr)}/hr · ${UI.usdMo(sys.projected_monthly_usd)}/mo`);
 
     UI.setText($('kpi-host-rate'), UI.usdHr(recon.provisioned_instance_usd_hr) + '/hr EC2');
     UI.setText($('kpi-full-bill'), UI.usdHr(recon.total_host_usd_hr) + '/hr');
@@ -398,11 +398,11 @@
       UI.setText($('kpi-top-val'), UI.usdHr(top.direct_usd_hr) + '/hr');
       UI.setText($('kpi-top-cat'), `Driven by ${UI.CAT_LABEL[domCat]}`);
     } else {
-      UI.setText($('kpi-top-slice'), 'â€”');
+      UI.setText($('kpi-top-slice'), '—');
       UI.setText($('kpi-top-share'), '0%');
     }
 
-    UI.setText($('kpi-co2'), Number(env.gco2eq_hr || 0).toFixed(1) + ' gCOâ‚‚/hr');
+    UI.setText($('kpi-co2'), Number(env.gco2eq_hr || 0).toFixed(1) + ' gCO₂/hr');
     UI.setText($('kpi-water'), Number(env.water_liters_hr || 0).toFixed(2) + ' L/hr water');
     UI.setText($('kpi-pids'), `${(snap.processes || []).length} processes`);
 
@@ -427,7 +427,7 @@
       const col = UI.SVC_COL[sv.aws_service] || '--cat-1';
       const w = sv.usd_hr > 0 ? (sv.usd_hr / maxSvc) * 100 : 0;
       return `<div class="bar-row">
-        <div class="bar-meta"><span>${UI.svcTagHtml(sv.aws_service)}</span><span class="num">${sv.usd_hr > 0 ? `${UI.usdHr(sv.usd_hr)}/hr Â· ${UI.usdMo(sv.projected_monthly_usd)}/mo` : '$0.0000 (internal)'}</span></div>
+        <div class="bar-meta"><span>${UI.svcTagHtml(sv.aws_service)}</span><span class="num">${sv.usd_hr > 0 ? `${UI.usdHr(sv.usd_hr)}/hr · ${UI.usdMo(sv.projected_monthly_usd)}/mo` : '$0.0000 (internal)'}</span></div>
         <div class="bar-track"><div class="bar-fill" style="width:${w.toFixed(1)}%;background:var(${col})"></div></div>
       </div>`;
     }).join(''));
@@ -445,7 +445,7 @@
       UI.setText(tr.querySelector('[data-role="hr"]'), UI.usdHr(rateOf(g)) + '/hr');
       UI.setText(tr.querySelector('[data-role="mo"]'), UI.usdMo(g.projected_monthly_usd) + '/mo');
       UI.setWidth(tr.querySelector('[data-bar-fill]'), totalCost > 0 ? (rateOf(g) / totalCost) * 100 : 0);
-      const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(catOf(g.categories)[k])}/hr`).join(' Â· ');
+      const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(catOf(g.categories)[k])}/hr`).join(' · ');
       const barWrap = tr.querySelector('[data-role="bar"]');
       if (barWrap) barWrap.setAttribute('title', split);
       const tagCell = tr.querySelector('[data-role="tag"]');
@@ -507,7 +507,7 @@
       const cat = catOf(p.categories);
       const sys = p.scope === 'system';
       return `<tr data-process-key="${UI.esc(p.process_key)}" data-cgroup-id="${UI.esc(p.cgroup_id)}" class="${sys ? 'scope-system' : ''}${selectedProcessKey === p.process_key ? ' selected' : ''}">
-        <td><b>${UI.esc(p.cgroup_path ? p.cgroup_path.split('/').pop() : 'â€”')}</b>${UI.scopeChip(p.scope)}</td>
+        <td><b>${UI.esc(p.cgroup_path ? p.cgroup_path.split('/').pop() : '—')}</b>${UI.scopeChip(p.scope)}</td>
         <td class="num" title="${UI.esc(p.process_key)}">${UI.esc(p.tgid)}</td>
         <td><b>${UI.esc(p.comm)}</b>${p.exited ? ' <span class="chip exited-badge">Exited</span>' : ''}</td>
         <td class="num row-value">${UI.usdHr(rateOf(p))}</td>
@@ -523,19 +523,19 @@
   function patchCarbon(snap: CostSnapshot): void {
     const env: Partial<EnvironmentalTotals> = (snap.totals && snap.totals.environmental) || {};
     const slices = (snap.slices || []).slice().sort((a, b) => (b.environmental?.gco2eq_hr || 0) - (a.environmental?.gco2eq_hr || 0));
-    UI.setText(el.cbCo2, Number(env.gco2eq_hr || 0).toFixed(1) + ' gCOâ‚‚eq/hr');
-    UI.setText(el.cbCo2Mo, ((Number(env.gco2eq_hr || 0) * 730) / 1000).toFixed(2) + ' kgCOâ‚‚eq/mo');
+    UI.setText(el.cbCo2, Number(env.gco2eq_hr || 0).toFixed(1) + ' gCO₂eq/hr');
+    UI.setText(el.cbCo2Mo, ((Number(env.gco2eq_hr || 0) * 730) / 1000).toFixed(2) + ' kgCO₂eq/mo');
     UI.setText(el.cbWater, Number(env.water_liters_hr || 0).toFixed(2) + ' L/hr');
     UI.setText(el.cbWaterMo, (Number(env.water_liters_hr || 0) * 730).toFixed(1) + ' L/mo');
-    UI.setText(el.cbGrid, `${Number(env.grid_intensity_gco2_kwh || 0)} gCOâ‚‚eq/kWh`);
-    UI.setText(el.cbSrc, `${env.source_label || 'Mock'}${env.is_placeholder ? ' Â· placeholder' : ''}`);
-    UI.setText(el.cbPue, `PUE ${env.pue || 0} Â· WUE ${env.wue_l_kwh || 0}`);
-    UI.setText(el.cbWatts, `Pmin ${env.p_min_w || 0} W Â· Pmax ${env.p_max_w || 0} W`);
+    UI.setText(el.cbGrid, `${Number(env.grid_intensity_gco2_kwh || 0)} gCO₂eq/kWh`);
+    UI.setText(el.cbSrc, `${env.source_label || 'Mock'}${env.is_placeholder ? ' · placeholder' : ''}`);
+    UI.setText(el.cbPue, `PUE ${env.pue || 0} · WUE ${env.wue_l_kwh || 0}`);
+    UI.setText(el.cbWatts, `Pmin ${env.p_min_w || 0} W · Pmax ${env.p_max_w || 0} W`);
 
     const maxC = Math.max(1e-9, ...slices.map(x => x.environmental?.gco2eq_hr || 0));
     el.cbBody.innerHTML = slices.map(g => `<tr class="${g.scope === 'system' ? 'scope-system' : ''}">
       <td><b>${UI.esc(g.slice_name)}</b>${UI.scopeChip(g.scope)}</td>
-      <td class="num row-value">${Number(g.environmental?.gco2eq_hr || 0).toFixed(2)} gCOâ‚‚eq/hr</td>
+      <td class="num row-value">${Number(g.environmental?.gco2eq_hr || 0).toFixed(2)} gCO₂eq/hr</td>
       <td class="num">${Number(g.environmental?.water_liters_hr || 0).toFixed(3)} L/hr</td>
       <td style="min-width:140px"><div class="bar-track"><div class="bar-fill" style="width:${((g.environmental?.gco2eq_hr || 0) / maxC * 100).toFixed(1)}%"></div></div></td>
     </tr>`).join('') || '<tr><td colspan="4" class="muted">No slices.</td></tr>';
@@ -554,12 +554,12 @@
     const slices = snap.slices || [];
     el.rmSlices.innerHTML = slices.map(g => {
       const key = g.cgroup_path || g.cgroup_id;
-      const policy = !g.remediable ? `<span class="chip protected-chip" title="${g.scope === 'system' ? 'Denylisted system slice (target_protected)' : 'Not remediable (outside workload slice)'}">${UI.icon('lock', 'ic-sm')} Protected</span>`
+      const policy = !g.remediable ? `<span class="chip protected-chip" title="Denylisted system slice (target_protected)">${UI.icon('lock', 'ic-sm')} Protected</span>`
         : g.active_policy && g.active_policy.label ? `<span class="chip">${UI.esc(g.active_policy.label)}</span>`
         : '<span class="chip muted">Unrestricted</span>';
       const action = g.remediable
-        ? `<button class="rem rem-xs" data-remediate="${UI.esc(key)}">${UI.icon('zap', 'ic-sm')} Remediateâ€¦</button>`
-        : `<span class="chip protected-chip" title="${g.scope === 'system' ? 'Denylisted system slice (target_protected)' : 'Not remediable (outside workload slice)'}">${UI.icon('lock', 'ic-sm')} Protected</span>`;
+        ? `<button class="rem rem-xs" data-remediate="${UI.esc(key)}">${UI.icon('zap', 'ic-sm')} Remediate…</button>`
+        : `<span class="chip protected-chip" title="Denylisted system slice (target_protected)">${UI.icon('lock', 'ic-sm')} Protected</span>`;
       return `<tr class="${g.scope === 'system' ? 'scope-system' : ''}">
         <td><b>${UI.esc(g.slice_name)}</b>${UI.scopeChip(g.scope)}</td>
         <td class="num"><span class="row-value">${UI.usdHr(g.direct_usd_hr)}/hr</span> <span class="muted">(${UI.usdMo(g.projected_monthly_usd)}/mo)</span></td>
@@ -579,10 +579,10 @@
         <td class="num">${UI.esc(ev.id)}</td>
         <td>${UI.esc(ev.action)}</td>
         <td>${statusChip(ev.status)}</td>
-        <td class="num muted">${UI.esc(ev.target_cgroup_path || 'â€”')}${ev.target_tgid != null ? ` Â· tgid ${UI.esc(ev.target_tgid)}` : ''}</td>
-        <td class="num">${ev.kernel_file ? `<code>${UI.esc(ev.kernel_file)}</code>${ev.applied_value ? ` = ${UI.esc(ev.applied_value)}` : ''}` : 'â€”'}</td>
-        <td class="num">${ev.latency_ms == null ? 'â€”' : ev.latency_ms.toFixed(1) + ' ms'}</td>
-        <td>${detail || '<span class="muted">â€”</span>'}</td>
+        <td class="num muted">${UI.esc(ev.target_cgroup_path || '—')}${ev.target_tgid != null ? ` · tgid ${UI.esc(ev.target_tgid)}` : ''}</td>
+        <td class="num">${ev.kernel_file ? `<code>${UI.esc(ev.kernel_file)}</code>${ev.applied_value ? ` = ${UI.esc(ev.applied_value)}` : ''}` : '—'}</td>
+        <td class="num">${ev.latency_ms == null ? '—' : ev.latency_ms.toFixed(1) + ' ms'}</td>
+        <td>${detail || '<span class="muted">—</span>'}</td>
       </tr>`;
     }).join('') || '<tr><td colspan="7" class="muted">No remediation events yet.</td></tr>';
   }
@@ -599,11 +599,11 @@
     const warnings: Warning[] = (snap && snap.warnings) || [];
     const warnOnly = warnings.filter(w => w.severity !== 'info');
 
-    UI.setText(el.host, hb ? `${hb.instance_type} Â· ${hb.region} (${hb.availability_zone}) Â· ${hb.instance_life_cycle}` : 'Awaiting host handshakeâ€¦');
+    UI.setText(el.host, hb ? `${hb.instance_type} · ${hb.region} (${hb.availability_zone}) · ${hb.instance_life_cycle}` : 'Awaiting host handshake…');
     const pm: Partial<PricingMeta> = (hb && hb.pricing_meta) || {};
     UI.setText(el.pricing, pm.pricing_basis
-      ? `${pm.pricing_basis} Â· snapshot ${pm.price_snapshot_date} Â· ${pm.price_snapshot_region}${hb && hb.is_placeholder ? ' Â· mock' : ''}`
-      : 'Pricing provenance pendingâ€¦');
+      ? `${pm.pricing_basis} · snapshot ${pm.price_snapshot_date} · ${pm.price_snapshot_region}${hb && hb.is_placeholder ? ' · mock' : ''}`
+      : 'Pricing provenance pending…');
     UI.setHidden(el.offline, conn.state === 'connected');
     UI.setText(el.offlineTitle, conn.state === 'reconnecting' ? 'Daemon reconnecting.' : 'Daemon disconnected.');
 
@@ -618,7 +618,7 @@
     if (conn.malformed_lines) health.push(`${conn.malformed_lines} malformed`);
     if (conn.seq_gaps) health.push(`${conn.seq_gaps} seq gaps`);
     UI.setHidden(el.health, !health.length);
-    UI.setText(el.health, health.join(' Â· '));
+    UI.setText(el.health, health.join(' · '));
     UI.setHidden(el.warn, !warnings.length);
     if (warnings.length) UI.setText(el.warnN, String(warnings.length));
 
@@ -654,7 +654,7 @@
     }
 
     const dt = UI.nowMs() - t0;
-    UI.setText(el.overhead, `Patch ${dt.toFixed(2)} ms Â· ${UI.fmtBytes(S.ipcBytes || 0)} IPC`);
+    UI.setText(el.overhead, `Patch ${dt.toFixed(2)} ms · ${UI.fmtBytes(S.ipcBytes || 0)} IPC`);
   }
 
   UI.bindChartHover(el.canvas, el.tip, () => ((S && S.view_state && S.view_state.history) || []), idx => {
@@ -755,5 +755,3 @@
   });
   vscode.postMessage({ type: 'ready' });
 })();
-
-

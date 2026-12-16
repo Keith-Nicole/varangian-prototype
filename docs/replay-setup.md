@@ -1,4 +1,4 @@
-﻿# Replay mode setup
+# Replay mode setup
 
 Replay mode needs three repos cloned side by side in one parent folder:
 

@@ -1,4 +1,4 @@
-﻿// Activity Bar Sidebar Webview â€” FinOps Control Center (contract v1.0, surgical DOM updates).
+// Activity Bar Sidebar Webview — FinOps Control Center (contract v1.0, surgical DOM updates).
 (function () {
   // DOM boundary: static ids below come from the template; a missing node is a
   // wiring bug that should fail loudly (the pre-migration code did the same).
@@ -18,7 +18,7 @@
         <span class="brand-mark">${UI.icon('shield', 'ic-lg')}</span>
         <div style="min-width:0">
           <div class="brand-name truncate">Varangian</div>
-          <div class="brand-sub truncate" id="sb-host">Connectingâ€¦</div>
+          <div class="brand-sub truncate" id="sb-host">Connecting…</div>
         </div>
       </div>
       <div class="toolbar">
@@ -48,7 +48,7 @@
     <div class="card sb-hero">
       <div class="card-title" title="Workload burn, direct attribution">
         <span>Workload burn</span>
-        <span class="hint">hourly Â· projected</span>
+        <span class="hint">hourly · projected</span>
       </div>
       <div class="sb-hero-row">
         <span class="sb-hero-val num" id="sb-hr">$0.0000/hr</span>
@@ -56,7 +56,7 @@
       </div>
       <div class="slice-bar" id="sb-hero-stack">${UI.stackHtml({ compute: 0, memory: 0, storage: 0, network: 0 }, 0, true)}</div>
       <div class="sb-meta">
-        <span class="num" id="sb-co2">0.0 gCOâ‚‚/hr</span>
+        <span class="num" id="sb-co2">0.0 gCO₂/hr</span>
         <span class="num" id="sb-water">0.00 L/hr</span>
         <span class="num" id="sb-idle">Idle $0.00/hr</span>
       </div>
@@ -81,10 +81,10 @@
       <span class="num muted" id="sb-count">0 slices</span>
     </div>
     <div class="sb-list" id="sb-list"></div>
-    <div class="muted" id="sb-empty" style="padding:12px 4px;font-size:11px">Waiting for telemetryâ€¦</div>
+    <div class="muted" id="sb-empty" style="padding:12px 4px;font-size:11px">Waiting for telemetry…</div>
 
     <div class="overhead-bar">
-      <span class="num" id="sb-overhead">Patch 0.00 ms Â· 0 B</span>
+      <span class="num" id="sb-overhead">Patch 0.00 ms · 0 B</span>
       <span id="sb-mode">Live</span>
     </div>
   `;
@@ -151,15 +151,15 @@
     UI.setText(card.querySelector('[data-role="mo"]'), UI.usdMo(g.projected_monthly_usd) + '/mo');
     UI.setWidth(card.querySelector('[data-bar-fill]'), total > 0 ? (g.direct_usd_hr / total) * 100 : 0);
     const cat = catOf(g.categories);
-    const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(cat[k])}/hr`).join(' Â· ');
+    const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(cat[k])}/hr`).join(' · ');
     const barWrap = card.querySelector('[data-role="bar"]');
-    if (barWrap) barWrap.setAttribute('title', `${g.slice_name} â€” ${split}`);
+    if (barWrap) barWrap.setAttribute('title', `${g.slice_name} — ${split}`);
 
     const badges = card.querySelector('[data-role="badges"]');
     const tags: string[] = [UI.scopeChip(g.scope)];
     if (sliceWarnings.length) tags.push(`<span class="anom-code slice-code" tabindex="0" role="note" title="${UI.esc(sliceWarnings[0].message)}" aria-label="${UI.esc(sliceWarnings[0].message)}">${UI.esc(sliceWarnings[0].code)}</span>`);
     if (g.active_policy && g.active_policy.label) tags.push(`<span class="chip slice-chip" tabindex="0" role="note" title="${UI.esc(g.active_policy.label)}" aria-label="${UI.esc(g.active_policy.label)}"><span class="chip-dot"></span><span class="chip-label">${UI.esc(g.active_policy.label)}</span></span>`);
-    if (!g.remediable) tags.push(`<span class="chip slice-chip protected-chip" tabindex="0" role="note" title="" aria-label="">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
+    if (!g.remediable) tags.push(`<span class="chip slice-chip protected-chip" tabindex="0" role="note" title="${g.scope === 'system' ? 'Denylisted system slice (target_protected)' : 'Not remediable (outside workload slice)'}" aria-label="${g.scope === 'system' ? 'Denylisted system slice (target_protected)' : 'Not remediable (outside workload slice)'}">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
     const badgeHtml = tags.join('');
     UI.setHidden(badges, !badgeHtml);
     if (badgeHtml) UI.setHtml(badges, badgeHtml);
@@ -182,7 +182,7 @@
       const procs = (snapshot.processes || []).filter(p => p.cgroup_path === g.cgroup_path || p.cgroup_id === g.cgroup_id);
       const pids = procs.map(p => {
         const rate = p.direct_usd_hr;
-        return `<div class="pid-row" data-process-key="${UI.esc(p.process_key)}"><span class="truncate"><b>${UI.esc(p.comm)}</b>${p.exited ? ' <span class="chip exited-badge">Exited</span>' : ''} <span class="num" title="${UI.esc(p.process_key)}">#${UI.esc(p.tgid)}</span></span><span class="num">${p.cpu_pct.toFixed(0)}% Â· ${UI.fb(p.rss_bytes)} Â· ${UI.usdHr(rate)}</span></div>`;
+        return `<div class="pid-row" data-process-key="${UI.esc(p.process_key)}"><span class="truncate"><b>${UI.esc(p.comm)}</b>${p.exited ? ' <span class="chip exited-badge">Exited</span>' : ''} <span class="num" title="${UI.esc(p.process_key)}">#${UI.esc(p.tgid)}</span></span><span class="num">${p.cpu_pct.toFixed(0)}% · ${UI.fb(p.rss_bytes)} · ${UI.usdHr(rate)}</span></div>`;
       }).join('');
       UI.setHtml(pidsEl, `<div class="cat-grid">${cats}</div><div class="pid-list">${pids || '<div class="muted">No live processes this tick.</div>'}</div>`);
     }
@@ -205,9 +205,9 @@
     const warnOnly = warnings.filter(w => w.severity !== 'info');
     const warnCount = warnings.length;
 
-    UI.setText(el.host, hb ? `${hb.instance_type} Â· ${hb.availability_zone}` : (S.connected ? 'Handshakingâ€¦' : 'Disconnected'));
+    UI.setText(el.host, hb ? `${hb.instance_type} · ${hb.availability_zone}` : (S.connected ? 'Handshaking…' : 'Disconnected'));
     UI.setHidden(el.offline, conn.state === 'connected');
-    UI.setText(el.offlineTitle, conn.state === 'reconnecting' ? 'Reconnecting to daemonâ€¦' : 'Daemon offline');
+    UI.setText(el.offlineTitle, conn.state === 'reconnecting' ? 'Reconnecting to daemon…' : 'Daemon offline');
     el.conn.innerHTML = UI.icon(S.connected ? 'disconnect' : 'plug');
     el.conn.setAttribute('title', S.connected ? 'Disconnect' : 'Connect');
     el.conn.setAttribute('aria-label', S.connected ? 'Disconnect' : 'Connect');
@@ -235,7 +235,7 @@
     if (conn.malformed_lines) health.push(`${conn.malformed_lines} malformed`);
     if (conn.seq_gaps) health.push(`${conn.seq_gaps} seq gaps`);
     UI.setHidden(el.health, !health.length);
-    UI.setText(el.health, health.join(' Â· '));
+    UI.setText(el.health, health.join(' · '));
 
     if (snap) {
       const slices = snap.slices || [];
@@ -243,7 +243,7 @@
       UI.setText(el.hr, UI.usdHr(work.direct_usd_hr) + '/hr');
       UI.setText(el.mo, UI.usdMo(work.projected_monthly_usd) + '/mo');
       UI.patchStack(el.heroStack, catOf(work), work.direct_usd_hr || 0);
-      UI.setText(el.co2, Number(env.gco2eq_hr || 0).toFixed(1) + ' gCOâ‚‚/hr');
+      UI.setText(el.co2, Number(env.gco2eq_hr || 0).toFixed(1) + ' gCO₂/hr');
       UI.setText(el.water, Number(env.water_liters_hr || 0).toFixed(2) + ' L/hr');
       UI.setText(el.idle, 'Idle ' + UI.usdHr(recon.idle_host_usd_hr) + '/hr');
       UI.setText(el.sys, 'System overhead ' + UI.usdHr((totals.system_overhead || {}).direct_usd_hr) + '/hr');
@@ -271,7 +271,7 @@
     }
 
     const dt = UI.nowMs() - t0;
-    UI.setText(el.overhead, `Patch ${dt.toFixed(2)} ms Â· ${UI.fmtBytes(S.ipcBytes || 0)}`);
+    UI.setText(el.overhead, `Patch ${dt.toFixed(2)} ms · ${UI.fmtBytes(S.ipcBytes || 0)}`);
     UI.setText(el.mode, S.is_mock ? 'Mock' : 'SSH');
   }
 
@@ -316,4 +316,3 @@
   });
   vscode.postMessage({ type: 'ready' });
 })();
-

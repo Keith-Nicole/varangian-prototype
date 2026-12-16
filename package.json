@@ -1,137 +1,138 @@
 {
-    "name":  "varangian",
-    "displayName":  "Project Varangian (prototype)",
-    "description":  "Cloud cost \u0026 carbon identification in VS Code: per-process FinOps observability and remediation.",
-    "version":  "0.0.1",
-    "publisher":  "varangian",
-    "engines":  {
-                    "vscode":  "^1.85.0"
+    "name": "varangian",
+    "displayName": "Project Varangian (prototype)",
+    "description": "Cloud cost & carbon identification in VS Code: per-process FinOps observability and remediation.",
+    "version": "0.0.1",
+    "publisher": "varangian",
+    "engines": {
+        "vscode": "^1.85.0"
+    },
+    "main": "./out/extension.js",
+    "activationEvents": [
+        "onStartupFinished"
+    ],
+    "scripts": {
+        "build": "tsc -b",
+        "watch": "tsc -b --watch",
+        "clean": "tsc -b --clean",
+        "fixtures": "npm run build && node out/scripts/generate-fixtures.js",
+        "test": "npm run build && node out/scripts/smoke-test.js && node out/scripts/replay-test.js && node out/scripts/encoding-test.js",
+        "test:ui": "npm run build && node out/scripts/ui-render-test.js",
+        "test:encoding": "node out/scripts/encoding-test.js"
+    },
+    "contributes": {
+        "viewsContainers": {
+            "activitybar": [
+                {
+                    "id": "varangian",
+                    "title": "Varangian: FinOps",
+                    "icon": "media/icon.svg"
+                }
+            ],
+            "panel": [
+                {
+                    "id": "varangianPanel",
+                    "title": "Varangian Cost Pulse",
+                    "icon": "media/icon.svg"
+                }
+            ]
+        },
+        "views": {
+            "varangian": [
+                {
+                    "type": "webview",
+                    "id": "varangian.sidebar",
+                    "name": "FinOps Control Center"
+                }
+            ],
+            "varangianPanel": [
+                {
+                    "type": "webview",
+                    "id": "varangian.panel",
+                    "name": "Live Cost Pulse"
+                }
+            ]
+        },
+        "commands": [
+            {
+                "command": "varangian.connect",
+                "title": "Varangian: Connect",
+                "icon": "$(plug)"
+            },
+            {
+                "command": "varangian.disconnect",
+                "title": "Varangian: Disconnect",
+                "icon": "$(debug-disconnect)"
+            },
+            {
+                "command": "varangian.openConsole",
+                "title": "Varangian: Open FinOps Studio",
+                "icon": "$(graph)"
+            },
+            {
+                "command": "varangian.remediate",
+                "title": "Varangian: Remediate Slice…",
+                "icon": {
+                    "light": "media/zap-light.svg",
+                    "dark": "media/zap-dark.svg"
+                }
+            },
+            {
+                "command": "varangian.throttleIo",
+                "title": "Varangian: Throttle I/O (1,000 IOPS)",
+                "icon": "$(dashboard)"
+            },
+            {
+                "command": "varangian.demoSpike",
+                "title": "Varangian Mock: Toggle Cross-AZ Spike"
+            },
+            {
+                "command": "varangian.demoReset",
+                "title": "Varangian Mock: Reset Remediations"
+            }
+        ],
+        "menus": {
+            "view/title": [
+                {
+                    "command": "varangian.openConsole",
+                    "when": "view == varangian.sidebar",
+                    "group": "navigation@1"
                 },
-    "main":  "./out/extension.js",
-    "activationEvents":  [
-                             "onStartupFinished"
-                         ],
-    "scripts":  {
-                    "build":  "tsc -b",
-                    "watch":  "tsc -b --watch",
-                    "clean":  "tsc -b --clean",
-                    "fixtures":  "npm run build \u0026\u0026 node out/scripts/generate-fixtures.js",
-                    "test":  "npm run build \u0026\u0026 node out/scripts/smoke-test.js \u0026\u0026 node out/scripts/replay-test.js",
-                    "test:ui":  "npm run build \u0026\u0026 node out/scripts/ui-render-test.js"
+                {
+                    "command": "varangian.connect",
+                    "when": "view == varangian.sidebar",
+                    "group": "navigation@2"
                 },
-    "contributes":  {
-                        "viewsContainers":  {
-                                                "activitybar":  [
-                                                                    {
-                                                                        "id":  "varangian",
-                                                                        "title":  "Varangian: FinOps",
-                                                                        "icon":  "media/icon.svg"
-                                                                    }
-                                                                ],
-                                                "panel":  [
-                                                              {
-                                                                  "id":  "varangianPanel",
-                                                                  "title":  "Varangian Cost Pulse",
-                                                                  "icon":  "media/icon.svg"
-                                                              }
-                                                          ]
-                                            },
-                        "views":  {
-                                      "varangian":  [
-                                                        {
-                                                            "type":  "webview",
-                                                            "id":  "varangian.sidebar",
-                                                            "name":  "FinOps Control Center"
-                                                        }
-                                                    ],
-                                      "varangianPanel":  [
-                                                             {
-                                                                 "type":  "webview",
-                                                                 "id":  "varangian.panel",
-                                                                 "name":  "Live Cost Pulse"
-                                                             }
-                                                         ]
-                                  },
-                        "commands":  [
-                                         {
-                                             "command":  "varangian.connect",
-                                             "title":  "Varangian: Connect",
-                                             "icon":  "$(plug)"
-                                         },
-                                         {
-                                             "command":  "varangian.disconnect",
-                                             "title":  "Varangian: Disconnect",
-                                             "icon":  "$(debug-disconnect)"
-                                         },
-                                         {
-                                             "command":  "varangian.openConsole",
-                                             "title":  "Varangian: Open FinOps Studio",
-                                             "icon":  "$(graph)"
-                                         },
-                                         {
-                                             "command":  "varangian.remediate",
-                                             "title":  "Varangian: Remediate Sliceâ€¦",
-                                             "icon":  {
-                                                          "light":  "media/zap-light.svg",
-                                                          "dark":  "media/zap-dark.svg"
-                                                      }
-                                         },
-                                         {
-                                             "command":  "varangian.throttleIo",
-                                             "title":  "Varangian: Throttle I/O (1,000 IOPS)",
-                                             "icon":  "$(dashboard)"
-                                         },
-                                         {
-                                             "command":  "varangian.demoSpike",
-                                             "title":  "Varangian Mock: Toggle Cross-AZ Spike"
-                                         },
-                                         {
-                                             "command":  "varangian.demoReset",
-                                             "title":  "Varangian Mock: Reset Remediations"
-                                         }
-                                     ],
-                        "menus":  {
-                                      "view/title":  [
-                                                         {
-                                                             "command":  "varangian.openConsole",
-                                                             "when":  "view == varangian.sidebar",
-                                                             "group":  "navigation@1"
-                                                         },
-                                                         {
-                                                             "command":  "varangian.connect",
-                                                             "when":  "view == varangian.sidebar",
-                                                             "group":  "navigation@2"
-                                                         },
-                                                         {
-                                                             "command":  "varangian.disconnect",
-                                                             "when":  "view == varangian.sidebar",
-                                                             "group":  "navigation@3"
-                                                         }
-                                                     ]
-                                  },
-                        "configuration":  {
-                                              "properties":  {
-                                                                 "varangian.dataSource":  {
-                                                                                              "enum":  [
-                                                                                                           "mock",
-                                                                                                           "replay"
-                                                                                                       ],
-                                                                                              "default":  "mock",
-                                                                                              "description":  "Telemetry source: mock NDJSON fixtures or recorded protobuf replay through the cost engine.",
-                                                                                              "type":  "string"
-                                                                                          }
-                                                             },
-                                              "title":  "Varangian"
-                                          }
-                    },
-    "devDependencies":  {
-                            "@types/node":  "^20.19.43",
-                            "@types/vscode":  "1.85.0",
-                            "@vscode/codicons":  "0.0.46-24",
-                            "typescript":  "^5.9.3"
-                        },
-    "dependencies":  {
-                         "protobufjs":  "^8.8.1",
-                         "varangian-cost-engine":  "file:../varangian-cloud-costing-engine"
-                     }
+                {
+                    "command": "varangian.disconnect",
+                    "when": "view == varangian.sidebar",
+                    "group": "navigation@3"
+                }
+            ]
+        },
+        "configuration": {
+            "properties": {
+                "varangian.dataSource": {
+                    "enum": [
+                        "mock",
+                        "replay"
+                    ],
+                    "default": "mock",
+                    "description": "Telemetry source: mock NDJSON fixtures or recorded protobuf replay through the cost engine.",
+                    "type": "string"
+                }
+            },
+            "title": "Varangian"
+        }
+    },
+    "devDependencies": {
+        "@types/node": "^20.19.43",
+        "@types/vscode": "1.85.0",
+        "@vscode/codicons": "0.0.46-24",
+        "typescript": "^5.9.3"
+    },
+    "dependencies": {
+        "protobufjs": "^8.8.1",
+        "varangian-cost-engine": "file:../varangian-cloud-costing-engine"
+    }
 }

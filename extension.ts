@@ -359,7 +359,7 @@ async function remediate(arg?: string | RemediateArg): Promise<void> {
     const pick = await vscode.window.showQuickPick(
       slices.map(g => ({
         label: g.cgroup_path,
-        description: `${usd(g.direct_usd_hr)}/hr (${usdMo(g.projected_monthly_usd)}/mo) Ã‚Â· ${g.scope}`
+        description: `${usd(g.direct_usd_hr)}/hr (${usdMo(g.projected_monthly_usd)}/mo) · ${g.scope}`
       })),
       { title: 'Choose a cgroup slice' }
     );
@@ -526,10 +526,10 @@ function updateStatus(): void {
     status.text = `$(pulse) ${usd(work.direct_usd_hr)}/hr`;
     status.backgroundColor = nWarn ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     status.tooltip = [
-      `Workload burn: ${usd(work.direct_usd_hr)}/hr Ã‚Â· ${usdMo(work.projected_monthly_usd)}/mo`,
+      `Workload burn: ${usd(work.direct_usd_hr)}/hr · ${usdMo(work.projected_monthly_usd)}/mo`,
       `System overhead: ${usd(sys.direct_usd_hr)}/hr`,
       nWarn ? `${nWarn} active engine warning${nWarn > 1 ? 's' : ''}` : 'No active engine warnings',
-      `Carbon: ${Number(env.gco2eq_hr || 0).toFixed(1)} gCOÃ¢â€šâ€šeq/hr Ã‚Â· Water: ${Number(env.water_liters_hr || 0).toFixed(2)} L/hr`,
+      `Carbon: ${Number(env.gco2eq_hr || 0).toFixed(1)} gCO₂eq/hr · Water: ${Number(env.water_liters_hr || 0).toFixed(2)} L/hr`,
       'Click to open FinOps Studio'
     ].join('\n');
   } else if (S.connected) {
@@ -542,8 +542,8 @@ function updateStatus(): void {
       : '$(debug-disconnect) Varangian: Disconnected';
     status.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
     status.tooltip = S.connState === 'reconnecting'
-      ? `Daemon offline Ã¢â‚¬â€ retrying in ${Math.ceil((S.retryInMs || 0) / 1000)}s`
-      : 'Daemon offline Ã¢â‚¬â€ click to open FinOps Studio or reconnect';
+      ? `Daemon offline — retrying in ${Math.ceil((S.retryInMs || 0) / 1000)}s`
+      : 'Daemon offline — click to open FinOps Studio or reconnect';
   }
 }
 
@@ -581,11 +581,11 @@ function paintEditors(editors: readonly vscode.TextEditor[]): void {
         : hasAnom ? 'anom' : 'live';
       const env = g?.environmental;
       // When state is not paused/none, matchSlice found a slice, so g is defined.
-      const text = state === 'paused' ? '\u00a0paused Ã‚Â· daemon offline\u00a0'
+      const text = state === 'paused' ? '\u00a0paused · daemon offline\u00a0'
         : state === 'none' ? '\u00a0no telemetry for this slice\u00a0'
         : hasAnom
-          ? `\u00a0${usd(g!.direct_usd_hr)}/hr Ã‚Â· ${usdMo(g!.projected_monthly_usd)}/mo Ã‚Â· ${Number(env?.gco2eq_hr || 0).toFixed(1)} gCOÃ¢â€šâ€še/hr Ã‚Â· Ã¢Å¡Â  ${warns[0].code}\u00a0`
-          : `\u00a0${usd(g!.direct_usd_hr)}/hr Ã‚Â· ${usdMo(g!.projected_monthly_usd)}/mo Ã‚Â· ${Number(env?.gco2eq_hr || 0).toFixed(1)} gCOÃ¢â€šâ€še/hr${g!.scope === 'system' ? ' Ã‚Â· system' : ''}\u00a0`;
+          ? `\u00a0${usd(g!.direct_usd_hr)}/hr · ${usdMo(g!.projected_monthly_usd)}/mo · ${Number(env?.gco2eq_hr || 0).toFixed(1)} gCO₂e/hr · ⚠ ${warns[0].code}\u00a0`
+          : `\u00a0${usd(g!.direct_usd_hr)}/hr · ${usdMo(g!.projected_monthly_usd)}/mo · ${Number(env?.gco2eq_hr || 0).toFixed(1)} gCO₂e/hr${g!.scope === 'system' ? ' · system' : ''}\u00a0`;
       const st = STATE_STYLE[state];
       ranges[state].push(line.range);
       pills.push({
@@ -636,13 +636,13 @@ class VarangianCodeLens implements vscode.CodeLensProvider {
     for (const { line, token } of findMarkers(doc)) {
       const g = matchSlice(slices, token);
       if (!S.connected) {
-        lenses.push(new vscode.CodeLens(line.range, { title: '$(debug-disconnect) Varangian offline Ã¢â‚¬â€ Connect', command: 'varangian.connect' }));
+        lenses.push(new vscode.CodeLens(line.range, { title: '$(debug-disconnect) Varangian offline — Connect', command: 'varangian.connect' }));
         continue;
       }
       if (!g) continue;
       const env = g.environmental;
       lenses.push(new vscode.CodeLens(line.range, {
-        title: `$(graph) ${usd(g.direct_usd_hr)}/hr (${usdMo(g.projected_monthly_usd)}/mo) Ã‚Â· ${Number(env.gco2eq_hr || 0).toFixed(1)} gCOÃ¢â€šâ€šeq/hr Ã‚Â· ${Number(env.water_liters_hr || 0).toFixed(2)} L/hr`,
+        title: `$(graph) ${usd(g.direct_usd_hr)}/hr (${usdMo(g.projected_monthly_usd)}/mo) · ${Number(env.gco2eq_hr || 0).toFixed(1)} gCO₂eq/hr · ${Number(env.water_liters_hr || 0).toFixed(2)} L/hr`,
         command: 'varangian.openConsole'
       }));
       if (g.remediable) {
@@ -684,19 +684,19 @@ function provideHover(doc: vscode.TextDocument, pos: vscode.Position): vscode.Ho
   const md = new vscode.MarkdownString('', true);
   md.isTrusted = true;
   if (!S.connected) {
-    md.appendMarkdown(`**Project Varangian** Ã¢â‚¬â€ Daemon disconnected.\n\n[$(plug) Connect](command:varangian.connect)`);
+    md.appendMarkdown(`**Project Varangian** — Daemon disconnected.\n\n[$(plug) Connect](command:varangian.connect)`);
     return new vscode.Hover(md, line.range);
   }
   if (!g) {
-    md.appendMarkdown(`**Project Varangian** Ã¢â‚¬â€ No live telemetry matched \`${m[1]}\`.`);
+    md.appendMarkdown(`**Project Varangian** — No live telemetry matched \`${m[1]}\`.`);
     return new vscode.Hover(md, line.range);
   }
   md.appendMarkdown(`### $(shield) ${g.cgroup_path}\n\n`);
   const warns = sliceWarnings(snap, g).filter(w => w.severity !== 'info');
   if (warns.length) {
-    md.appendMarkdown(`$(warning) **${warns[0].code}** Ã¢â‚¬â€ ${warns[0].message}\n\n`);
+    md.appendMarkdown(`$(warning) **${warns[0].code}** — ${warns[0].message}\n\n`);
   }
-  md.appendMarkdown(`| Category | Hourly | Monthly (Ãƒâ€”730h) |\n| :--- | ---: | ---: |\n`);
+  md.appendMarkdown(`| Category | Hourly | Monthly (×730h) |\n| :--- | ---: | ---: |\n`);
   const catRows: [string, keyof CategoryTotals][] = [
     ['Compute', 'compute_usd_hr'],
     ['Memory', 'memory_usd_hr'],
@@ -710,7 +710,7 @@ function provideHover(doc: vscode.TextDocument, pos: vscode.Position): vscode.Ho
   md.appendMarkdown(`| **Total (direct)** | **\`${usd(g.direct_usd_hr)}/hr\`** | **\`${usdMo(g.projected_monthly_usd)}/mo\`** |\n`);
   md.appendMarkdown(`| Amortized (host share) | \`${usd(g.amortized_usd_hr)}/hr\` | \`${usdMo(g.amortized_usd_hr * cfg.hoursPerMonth)}/mo\` |\n\n`);
   const env = g.environmental;
-  md.appendMarkdown(`GreenOps: \`${Number(env.gco2eq_hr || 0).toFixed(1)} gCOÃ¢â€šâ€šeq/hr\` Ã‚Â· \`${Number(env.water_liters_hr || 0).toFixed(2)} L/hr\` Ã‚Â· ${g.scope} scope\n\n`);
+  md.appendMarkdown(`GreenOps: \`${Number(env.gco2eq_hr || 0).toFixed(1)} gCO₂eq/hr\` · \`${Number(env.water_liters_hr || 0).toFixed(2)} L/hr\` · ${g.scope} scope\n\n`);
   if (g.remediable) {
     const remArg = encodeURIComponent(JSON.stringify([g.cgroup_path]));
     md.appendMarkdown(`[$(graph) Open FinOps Studio](command:varangian.openConsole) &nbsp;|&nbsp; [$(zap) Remediate Slice](command:varangian.remediate?${remArg})`);

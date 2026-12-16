@@ -1,4 +1,4 @@
-﻿// Bottom Panel Webview â€” Live Cost Pulse Strip (contract v1.0, surgical DOM + Canvas).
+// Bottom Panel Webview — Live Cost Pulse Strip (contract v1.0, surgical DOM + Canvas).
 (function () {
   // DOM boundary: static ids below come from the template; a missing node is a
   // wiring bug that should fail loudly (the pre-migration code did the same).
@@ -14,7 +14,7 @@
 
   app.innerHTML = `
     <div class="banner" id="pn-offline" style="--tone:var(--crit)" hidden>
-      <div class="banner-left">${UI.icon('alert')}<span class="banner-title" id="pn-offline-title">Daemon disconnected â€” cost pulse paused</span></div>
+      <div class="banner-left">${UI.icon('alert')}<span class="banner-title" id="pn-offline-title">Daemon disconnected — cost pulse paused</span></div>
       <button class="primary" id="pn-reconnect">Connect</button>
     </div>
 
@@ -38,7 +38,7 @@
         </div>
         <div class="legend" style="margin-top:6px;justify-content:space-between">
           <span class="legend">${UI.legendHtml()}</span>
-          <span class="num muted" id="pn-overhead">Patch 0.00 ms Â· 0 B</span>
+          <span class="num muted" id="pn-overhead">Patch 0.00 ms · 0 B</span>
         </div>
       </div>
 
@@ -55,13 +55,13 @@
             </div>
           </div>
           <div id="pn-movers"></div>
-          <div class="muted" id="pn-empty" style="font-size:11px;padding:8px 0">Waiting for telemetryâ€¦</div>
+          <div class="muted" id="pn-empty" style="font-size:11px;padding:8px 0">Waiting for telemetry…</div>
         </div>
         <div class="kpi-sub" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border-subtle);justify-content:space-between;flex-wrap:wrap">
-          <span class="num muted" id="pn-host">â€”</span>
+          <span class="num muted" id="pn-host">—</span>
           <span class="num muted" id="pn-sys">System $0.0000/hr</span>
           <span class="num muted" id="pn-health" hidden></span>
-          <span><span class="num" id="pn-co2">0.0 gCOâ‚‚/hr</span> <span class="dot-sep">Â·</span> <span class="num" id="pn-water">0.00 L/hr</span></span>
+          <span><span class="num" id="pn-co2">0.0 gCO₂/hr</span> <span class="dot-sep">·</span> <span class="num" id="pn-water">0.00 L/hr</span></span>
         </div>
       </div>
     </div>
@@ -111,13 +111,13 @@
     const warnings: Warning[] = (snap && snap.warnings) || [];
 
     UI.setHidden(el.offline, conn.state === 'connected');
-    UI.setText(el.offlineTitle, conn.state === 'reconnecting' ? 'Daemon reconnecting â€” cost pulse paused' : 'Daemon disconnected â€” cost pulse paused');
-    UI.setText(el.host, hb ? `${hb.instance_type} Â· ${hb.availability_zone}` : 'â€”');
+    UI.setText(el.offlineTitle, conn.state === 'reconnecting' ? 'Daemon reconnecting — cost pulse paused' : 'Daemon disconnected — cost pulse paused');
+    UI.setText(el.host, hb ? `${hb.instance_type} · ${hb.availability_zone}` : '—');
 
     if (snap) {
       UI.setText(el.rate, UI.usdHr(work.direct_usd_hr) + '/hr');
       UI.setText(el.mo, UI.usdMo(work.projected_monthly_usd) + '/mo');
-      UI.setText(el.co2, Number(env.gco2eq_hr || 0).toFixed(1) + ' gCOâ‚‚/hr');
+      UI.setText(el.co2, Number(env.gco2eq_hr || 0).toFixed(1) + ' gCO₂/hr');
       UI.setText(el.water, Number(env.water_liters_hr || 0).toFixed(2) + ' L/hr');
       UI.setText(el.sys, 'System ' + UI.usdHr((totals.system_overhead || {}).direct_usd_hr) + '/hr');
     }
@@ -127,7 +127,7 @@
     if (conn.malformed_lines) health.push(`${conn.malformed_lines} malformed`);
     if (conn.seq_gaps) health.push(`${conn.seq_gaps} gaps`);
     UI.setHidden(el.health, !health.length);
-    UI.setText(el.health, health.join(' Â· '));
+    UI.setText(el.health, health.join(' · '));
 
     const warns = warnings.filter(w => w.severity !== 'info');
     UI.setHidden(el.anom, !warns.length);
@@ -152,8 +152,8 @@
       UI.setWidth(row.querySelector('[data-bar-fill]'), (g.direct_usd_hr / maxUsd) * 100);
       UI.setText(row.querySelector('[data-role="hr"]'), UI.usdHr(g.direct_usd_hr) + '/hr');
       const cat: Partial<CategoryTotals> = g.categories || {};
-      const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(cat[`${k}_usd_hr`])}/hr`).join(' Â· ');
-      row.setAttribute('title', `${g.slice_name} â€” ${split}`);
+      const split = UI.CAT_KEYS.map(k => `${UI.CAT_LABEL[k]} ${UI.usdHr(cat[`${k}_usd_hr`])}/hr`).join(' · ');
+      row.setAttribute('title', `${g.slice_name} — ${split}`);
       row.className = 'mover-row' + (g.scope === 'system' ? ' scope-system' : '');
       const action = row.querySelector('[data-role="action"]');
       if (action) {
@@ -171,7 +171,7 @@
 
     redraw();
     const dt = UI.nowMs() - t0;
-    UI.setText(el.overhead, `Patch ${dt.toFixed(2)} ms Â· ${UI.fmtBytes(S.ipcBytes || 0)}`);
+    UI.setText(el.overhead, `Patch ${dt.toFixed(2)} ms · ${UI.fmtBytes(S.ipcBytes || 0)}`);
   }
 
   UI.bindChartHover(el.canvas, el.tip, () => ((S && S.view_state && S.view_state.history) || []), idx => {
@@ -204,4 +204,3 @@
   });
   vscode.postMessage({ type: 'ready' });
 })();
-
