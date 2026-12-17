@@ -24,6 +24,20 @@ export const ENGINE_CONTRACT_DIFFS = {
   activePolicyShape: 'engine uses string|null; contract uses ActivePolicy|null' as const,
 } as const;
 
+/**
+ * Engine fields that are intentionally filled with 0 in replay mode because the
+ * replay/engine contract does not provide them. UI should render these as "n/a"
+ * (replay mode only) rather than misleading zeros.
+ */
+export const MISSING_FROM_ENGINE = [
+  'pricing_meta.io2_provisioned_gib',
+  'totals.system_overhead.compute_usd_hr',
+  'totals.system_overhead.memory_usd_hr',
+  'totals.system_overhead.storage_usd_hr',
+  'totals.environmental.p_min_w',
+  'totals.environmental.p_max_w',
+] as const;
+
 function mapActivePolicy(value: string | null): ActivePolicy | null {
   if (value == null) return null;
   // Engine currently emits null; preserve unknown string labels defensively.
