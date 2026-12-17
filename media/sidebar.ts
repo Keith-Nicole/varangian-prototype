@@ -121,7 +121,7 @@
     div.innerHTML = `
       <div class="slice-top">
         <button class="slice-toggle" data-toggle="${UI.esc(key)}" aria-expanded="false" title="${UI.esc(key)}">
-          <span class="slice-name truncate" data-role="name" title="${UI.esc(key)}">${UI.esc(g.slice_name || UI.shortSlice(key))}</span>
+          <span class="slice-name truncate" data-role="name" title="${UI.esc(g.slice_name || key)}">${UI.esc(UI.displaySliceName(g.slice_name || key))}</span>
           <span class="slice-rate num" data-role="hr"></span>
           <span class="chev">${UI.icon('chevron', 'ic-sm')}</span>
         </button>
@@ -159,7 +159,13 @@
     const tags: string[] = [UI.scopeChip(g.scope)];
     if (sliceWarnings.length) tags.push(`<span class="anom-code slice-code" tabindex="0" role="note" title="${UI.esc(sliceWarnings[0].message)}" aria-label="${UI.esc(sliceWarnings[0].message)}">${UI.esc(sliceWarnings[0].code)}</span>`);
     if (g.active_policy && g.active_policy.label) tags.push(`<span class="chip slice-chip" tabindex="0" role="note" title="${UI.esc(g.active_policy.label)}" aria-label="${UI.esc(g.active_policy.label)}"><span class="chip-dot"></span><span class="chip-label">${UI.esc(g.active_policy.label)}</span></span>`);
-    if (!g.remediable) tags.push(`<span class="chip slice-chip protected-chip" tabindex="0" role="note" title="${g.scope === 'system' ? 'Denylisted system slice (target_protected)' : 'Not remediable (outside workload slice)'}" aria-label="${g.scope === 'system' ? 'Denylisted system slice (target_protected)' : 'Not remediable (outside workload slice)'}">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
+    if (!g.remediable && g.scope === 'system') {
+      const tip = 'Denylisted system slice (target_protected)';
+      tags.push(`<span class="chip slice-chip protected-chip" tabindex="0" role="note" title="${tip}" aria-label="${tip}">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
+    } else if (!g.remediable) {
+      const tip = 'Not remediable (outside workload slice)';
+      tags.push(`<span class="chip slice-chip readonly-chip" tabindex="0" role="note" title="${tip}" aria-label="${tip}">${UI.icon('eye', 'ic-sm')}<span class="chip-label">Read-only</span></span>`);
+    }
     const badgeHtml = tags.join('');
     UI.setHidden(badges, !badgeHtml);
     if (badgeHtml) UI.setHtml(badges, badgeHtml);
@@ -168,8 +174,12 @@
     if (action) {
       if (g.remediable) {
         UI.setHtml(action, `<button class="slice-action" data-remediate="${UI.esc(g.cgroup_path)}" aria-label="Remediate ${UI.esc(g.slice_name)}" title="Remediate ${UI.esc(g.slice_name)}">${UI.icon('zap', 'ic-sm')}</button>`);
+      } else if (g.scope === 'system') {
+        const tip = 'Denylisted system slice (target_protected)';
+        UI.setHtml(action, `<span class="chip protected-chip" title="${tip}" aria-label="${tip}">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
       } else {
-        UI.setHtml(action, `<span class="chip protected-chip" title="${g.scope === 'system' ? 'Denylisted system slice (target_protected)' : 'Not remediable (outside workload slice)'}">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
+        const tip = 'Not remediable (outside workload slice)';
+        UI.setHtml(action, `<span class="chip readonly-chip" title="${tip}" aria-label="${tip}">${UI.icon('eye', 'ic-sm')}<span class="chip-label">Read-only</span></span>`);
       }
     }
 
@@ -216,7 +226,9 @@
     if (el.dot.className !== dotCls) el.dot.className = dotCls;
     UI.setText(el.statusTxt, conn.state === 'reconnecting'
       ? `Reconnecting${conn.retry_in_ms ? ' ' + Math.ceil(conn.retry_in_ms / 1000) + 's' : ''}`
-      : conn.state === 'disconnected' ? 'Offline' : 'Connected');
+      : conn.state === 'disconnected' ? 'Offline' : (S.data_source === 'replay' ? 'Replay' : 'Connected'));
+    const statusPill = $('sb-status');
+    if (statusPill) statusPill.setAttribute('title', S.data_source === 'replay' ? 'Looping recorded capture, not live data' : '');
 
     UI.setHidden(el.warn, !warnCount);
     if (warnCount) UI.setText(el.warnN, String(warnCount));
@@ -247,7 +259,7 @@
       UI.setText(el.water, Number(env.water_liters_hr || 0).toFixed(2) + ' L/hr');
       UI.setText(el.idle, 'Idle ' + UI.usdHr(recon.idle_host_usd_hr) + '/hr');
       UI.setText(el.sys, 'System overhead ' + UI.usdHr((totals.system_overhead || {}).direct_usd_hr) + '/hr');
-      UI.setText(el.count, `${slices.length} slices`);
+      UI.setText(el.count, UI.plural(slices.length, 'slice'));
 
       const first = warnOnly[0];
       UI.setHidden(el.anom, !first);
@@ -270,9 +282,10 @@
       }
     }
 
-    const dt = UI.nowMs() - t0;
+        const dt = UI.nowMs() - t0;
+    const recordedDate = (S.data_source === 'replay' && snap && snap.timestamp_ms) ? new Date(snap.timestamp_ms).toISOString().slice(0, 10) : null;
     UI.setText(el.overhead, `Patch ${dt.toFixed(2)} ms · ${UI.fmtBytes(S.ipcBytes || 0)}`);
-    UI.setText(el.mode, S.is_mock ? 'Mock' : 'SSH');
+    UI.setText(el.mode, S.data_source === 'replay' ? `Replay · recorded ${recordedDate || ''}`.trim() : (S.is_mock ? 'Mock' : 'SSH'));
   }
 
   document.addEventListener('click', (e: MouseEvent) => {

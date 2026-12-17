@@ -73,6 +73,13 @@ function mount(scriptFile: string): { dom: ReturnType<typeof createMiniDom>; pos
   return { dom, posted };
 }
 
+function walk(node: unknown): MiniElement[] {
+  const out: MiniElement[] = [];
+  const n = node as { children?: MiniElement[] };
+  for (const c of (n.children || [])) { out.push(c); out.push(...walk(c)); }
+  return out;
+}
+
 void (async () => {
   const root = path.join(__dirname, '..', '..');
   const rs = new ReplaySource({ fixturePath: path.join(root, 'fixtures', 'replay', 'varangian_sample_v1.bin'), protoPath: path.join(root, 'proto', 'varangian.proto'), realtime: false, loop: false });
@@ -83,7 +90,7 @@ void (async () => {
   rs.disconnect();
 
   const hostBanner = msgs.find(m => m.type === 'host_banner')?.host_banner as Record<string, unknown> | undefined;
-  const snapMsg = msgs.find(m => m.type === 'replay_snapshot') as { host_banner?: unknown; cost_snapshot?: unknown } | undefined;
+  const snapMsg = msgs.find(m => m.type === 'replay_snapshot') as { host_banner?: unknown; cost_snapshot?: { timestamp_ms: number; slices: Array<{ slice_name: string; scope: string; remediable: boolean }> } } | undefined;
   assert(hostBanner, 'replay produced host_banner');
   assert(snapMsg?.cost_snapshot, 'replay produced cost_snapshot');
 
@@ -92,6 +99,8 @@ void (async () => {
     type: 'view_update' as const,
     connected: true,
     is_mock: false,
+    data_source: 'replay' as const,
+    missing_from_engine: ['totals.environmental.p_min_w','totals.environmental.p_max_w','pricing_meta.io2_provisioned_gib','totals.system_overhead.compute_usd_hr','totals.system_overhead.memory_usd_hr','totals.system_overhead.storage_usd_hr'],
     host_banner: hostBanner,
     cost_snapshot: snapMsg.cost_snapshot,
     remediation_events: [],
@@ -107,11 +116,30 @@ void (async () => {
     const hr = dom.document.getElementById('sb-hr');
     const count = dom.document.getElementById('sb-count');
     const empty = dom.document.getElementById('sb-empty');
+    const status = dom.document.getElementById('sb-status-txt');
     assert(host && String(host.textContent).includes('c5.2xlarge'), `sidebar host shows instance type: ${host?.textContent}`);
     assert(host && String(host.textContent).includes('ap-southeast-1a'), `sidebar host shows az: ${host?.textContent}`);
     assert(hr && !String(hr.textContent).includes('$0.0000/hr'), `sidebar hourly non-zero: ${hr?.textContent}`);
     assert(count && !String(count.textContent).startsWith('0 '), `sidebar slice count non-zero: ${count?.textContent}`);
+    assert(count && /slice/.test(String(count.textContent)), `sidebar count pluralized: ${count?.textContent}`);
     assert(empty && empty.hidden === true, 'sidebar empty state hidden');
+    assert(status && String(status.textContent) === 'Replay', `sidebar shows Replay status: ${status?.textContent}`);
+
+    const list = dom.document.getElementById('sb-list');
+    assert(list, 'sidebar list exists');
+    const cards = walk(list);
+    const dockerCard = cards.find(n => String(n.innerHTML || '').includes('docker-b9350b71'));
+    assert(dockerCard, 'sidebar renders docker workload slice card');
+    const cardHtml = String(dockerCard.innerHTML || '');
+    assert(cardHtml.includes('docker-b9350b71'), 'sidebar shows shortened docker name');
+    assert(cardHtml.includes('docker-b9350b71dcd674702d926609ddd6791ddaf368ef3acaae71a740ac231e4abf40.scope'), 'sidebar keeps full docker name in title/markup');
+    const action = dockerCard.querySelector('[data-role="action"]');
+    const badges = dockerCard.querySelector('[data-role="badges"]');
+    const actionHtml = String(action?.innerHTML || '');
+    const badgesHtml = String(badges?.innerHTML || '');
+    assert(actionHtml.includes('readonly-chip') || badgesHtml.includes('readonly-chip'), 'sidebar shows read-only chip for non-remediable workload slice');
+    assert(actionHtml.includes('Read-only') || badgesHtml.includes('Read-only'), 'sidebar read-only label present');
+    assert(!actionHtml.includes('>Protected<') && !badgesHtml.includes('>Protected<'), 'sidebar has no Protected label for workload docker slice');
   }
 
   // Dashboard
@@ -122,15 +150,49 @@ void (async () => {
     const pricing = dom.document.getElementById('db-pricing');
     const hr = dom.document.getElementById('kpi-hr');
     const anom = dom.document.getElementById('ov-anomalies');
-    // Dashboard renders instance identity (type/region/az/mode); hostname is carried in banner but not displayed in this header.
+    const status = dom.document.getElementById('db-status-txt');
     assert(host && String(host.textContent).includes('c5.2xlarge'), `dashboard host shows instance type: ${host?.textContent}`);
-    assert(host && String(host.textContent).includes('varangian-host') === false || String(host.textContent).includes('c5.2xlarge'), 'dashboard shows real host identity (not placeholder)');
     assert(host && String(host.textContent).includes('ap-southeast-1'), `dashboard host shows region: ${host?.textContent}`);
     assert(pricing && String(pricing.textContent).includes('2026-12-13'), `dashboard pricing has replay snapshot date: ${pricing?.textContent}`);
-    assert(pricing && !String(pricing.textContent).includes('2026-12-10'), 'dashboard pricing not mock snapshot date');
+    assert(pricing && String(pricing.textContent).includes('recorded 2026-12-10'), `dashboard pricing shows recorded capture date: ${pricing?.textContent}`);
     assert(hr && !String(hr.textContent).includes('$0.0000/hr'), `dashboard hourly non-zero: ${hr?.textContent}`);
+    assert(status && String(status.textContent) === 'Replay', `dashboard shows Replay status: ${status?.textContent}`);
     const anomHtml = String(anom?.innerHTML || '');
     assert(!anomHtml.includes('PLACEHOLDER_IDENTITY'), 'dashboard has no PLACEHOLDER_IDENTITY notice');
+
+    const all = walk(dom.app);
+    const rows = all.filter(n => n.tagName === 'TR');
+    const dockerRow = rows.find(n => {
+      const action = n.querySelector('[data-role="action"]');
+      return String(action?.innerHTML || '').includes('readonly-chip');
+    });
+    assert(dockerRow, 'dashboard renders docker workload slice row with readonly action');
+    const actionCell = dockerRow.querySelector('[data-role="action"]');
+    const actionHtml = String(actionCell?.innerHTML || '');
+    assert(actionHtml.includes('readonly-chip'), 'dashboard shows read-only chip');
+    assert(actionHtml.includes('Read-only'), 'dashboard read-only chip label present');
+    assert(!actionHtml.includes('>Protected<'), 'dashboard has no Protected label for workload docker slice');
+
+    // The mini DOM doesn't parse class/title-only nodes; assert against the row HTML.
+    const rowHtml = String(dockerRow._html || dockerRow.innerHTML || '');
+    assert(rowHtml.includes('docker-b9350b71dcd674702d926609ddd6791ddaf368ef3acaae71a740ac231e4abf40.scope'), `dashboard keeps full docker name in title/markup: ${rowHtml.slice(0,200)}`);
+    assert(rowHtml.includes('docker-b9350b71'), 'dashboard shows shortened docker name');
+
+    const kpiPids = dom.document.getElementById('kpi-pids');
+    const kpiPidsText = String(kpiPids?.textContent || '');
+    assert(/1 (process|PID|slice)/.test(kpiPidsText), `dashboard pluralizes singular counts (kpi-pids=${kpiPidsText})`);
+    const top = dom.document.getElementById('kpi-top-slice');
+    const topTitle = String(top?.attrs?.title || top?.getAttribute('title') || '');
+    // top slice title should carry full name when it is the docker slice
+    if (String(top?.textContent || '').includes('docker-b9350b71')) {
+      assert(topTitle.includes('docker-b9350b71dcd674702d926609ddd6791ddaf368ef3acaae71a740ac231e4abf40.scope'), `dashboard top slice keeps full title: ${topTitle}`);
+    }
+
+    // Carbon tab n/a
+    dom.dispatchMessage({ type: 'switchTab', tab: 'carbon' });
+    const watts = dom.document.getElementById('cb-watts');
+    assert(watts && String(watts.textContent).includes('Pmin n/a'), `carbon shows Pmin n/a: ${watts?.textContent}`);
+    assert(watts && String(watts.textContent).includes('Pmax n/a'), `carbon shows Pmax n/a: ${watts?.textContent}`);
   }
 
   console.log('OK: dashboard+sidebar render replay snapshot (hostname/type/date/cost/non-placeholder)');

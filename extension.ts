@@ -11,6 +11,7 @@ import { estimate, summarize } from './src/estimator';
 import * as contract from './src/mock-contract';
 import { ReplaySource } from './src/replay/replaySource';
 import type { ReplayMessage } from './src/replay/replaySource';
+import { MISSING_FROM_ENGINE } from './src/replay/contractCheck';
 import cfg = require('./src/config');
 import type {
   HostProfile,
@@ -65,7 +66,7 @@ type EditorState = 'live' | 'anom' | 'none' | 'muted' | 'paused';
 
 // Everything lives in RAM, including the opening handshake (S.profile).
 const S: ExtensionState = {
-  connected: false, isMock: false, connState: 'disconnected', retryInMs: null,
+  connected: false, isMock: false, dataSource: 'mock', missingFromEngine: [], connState: 'disconnected', retryInMs: null,
   profile: null, rate: null, rates: null,
   batch: null, recs: [], summary: null, history: [], log: [], bad: 0,
   droppedFrames: 0, seqGaps: 0, lastSeq: null,
@@ -153,6 +154,8 @@ function onReplayMessage(m: ReplayMessage): void {
     S.profile = null;
     S.rate = null;
     S.rates = null;
+    S.dataSource = 'replay';
+    S.missingFromEngine = MISSING_FROM_ENGINE;
     if (!S.contract_snapshot) S.contract_snapshot = contract.buildCostSnapshot(S, cfg, m.host_banner);
     logLine(`Replay banner emitted (instance_type=${m.host_banner.instance_type}, discovery_mode=${m.host_banner.discovery_mode})`);
     pushAll();
@@ -160,6 +163,8 @@ function onReplayMessage(m: ReplayMessage): void {
   }
   S.host_banner = m.host_banner;
   S.contract_snapshot = m.cost_snapshot;
+  S.dataSource = 'replay';
+  S.missingFromEngine = MISSING_FROM_ENGINE;
   S.batch = null;
   S.recs = [];
   S.summary = null;
@@ -184,6 +189,8 @@ function onReplayMessage(m: ReplayMessage): void {
 }
 
 function connectMock(): void {
+  S.dataSource = 'mock';
+  S.missingFromEngine = [];
   transport = new MockTransport();
   S.isMock = !!transport.isMock;
   transport.on('message', onMessage);
@@ -698,7 +705,10 @@ function provideHover(doc: vscode.TextDocument, pos: vscode.Position): vscode.Ho
     md.appendMarkdown(`**Project Varangian** — No live telemetry matched \`${m[1]}\`.`);
     return new vscode.Hover(md, line.range);
   }
-  md.appendMarkdown(`### $(shield) ${g.cgroup_path}\n\n`);
+  const fullName = g.slice_name || g.cgroup_path;
+  const shortName = fullName.replace(/^docker-([0-9a-f]{64})\.scope$/, (_m, hex: string) => `docker-${hex.slice(0, 12)}…`);
+  md.appendMarkdown(`### $(shield) ${shortName}\n\n`);
+  if (shortName !== fullName) md.appendMarkdown(`Full: \`${fullName}\`\n\n`);
   const warns = sliceWarnings(snap, g).filter(w => w.severity !== 'info');
   if (warns.length) {
     md.appendMarkdown(`$(warning) **${warns[0].code}** — ${warns[0].message}\n\n`);

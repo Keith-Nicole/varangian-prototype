@@ -18,7 +18,7 @@
     pause: 'debug-pause', play: 'play',
     sliders: 'settings-gear', chevron: 'chevron-right', search: 'search',
     external: 'link-external', plug: 'plug', disconnect: 'debug-disconnect',
-    flame: 'flame', reset: 'refresh', activity: 'pulse', lock: 'lock'
+    flame: 'flame', reset: 'refresh', activity: 'pulse', lock: 'lock', eye: 'eye'
   };
 
   const icon = (name: string, cls = '') =>
@@ -35,6 +35,13 @@
     : n >= 1024 ? (n / 1024).toFixed(1) + ' KB' : Math.round(n || 0) + ' B';
   const clock = (ms?: number) => ms ? new Date(ms).toISOString().slice(11, 19) : '--:--:--';
   const shortSlice = (s: unknown) => String(s || '').replace(/^system\.slice\//, '');
+  const displaySliceName = (name: unknown): string => {
+    const s = shortSlice(name);
+    const m = /^docker-([0-9a-f]{64})\.scope$/.exec(s);
+    if (m) return `docker-${m[1].slice(0, 12)}…`;
+    return s;
+  };
+  const plural = (n: number, one: string, many = one + 's'): string => `${n} ${n === 1 ? one : many}`;
   const fmtBytes = (b: number) => b >= 1024 ? (b / 1024).toFixed(1) + ' KB' : Math.round(b || 0) + ' B';
   const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 
@@ -333,7 +340,7 @@
   root.VarangianUI = {
     SCHEMA_VERSION,
     CAT_KEYS, CAT_LABEL, CAT_COL, SVC_COL,
-    icon, esc, usdHr, usdDay, usdMo, pct, fb, clock, shortSlice, fmtBytes, nowMs,
+    icon, esc, usdHr, usdDay, usdMo, pct, fb, clock, shortSlice, displaySliceName, plural, fmtBytes, nowMs,
     checkSchema, scopeChip, warningNotices,
     setText, setWidth, setHidden, setHtml, stackHtml, patchStack, legendHtml, svcTagHtml,
     overrideLabel, donutSvg, drawTimeline, bindChartHover

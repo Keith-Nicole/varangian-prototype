@@ -162,7 +162,7 @@
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Slice</th><th class="num" id="ov-cost-head">Direct /hr</th><th>Share of burn</th><th class="cell-action">Action</th></tr></thead>
+                <thead><tr><th class="col-slice">Slice</th><th class="num" id="ov-cost-head">Direct /hr</th><th>Share of burn</th><th class="cell-action">Action</th></tr></thead>
                 <tbody id="ov-slices"></tbody>
               </table>
             </div>
@@ -247,7 +247,7 @@
           <div class="card-title"><span>Per-slice carbon &amp; water attribution</span></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Slice</th><th class="num">Carbon / hr</th><th class="num">Water / hr</th><th>Relative share</th></tr></thead>
+              <thead><tr><th class="col-slice">Slice</th><th class="num">Carbon / hr</th><th class="num">Water / hr</th><th>Relative share</th></tr></thead>
               <tbody id="cb-body"></tbody>
             </table>
           </div>
@@ -265,7 +265,7 @@
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Slice</th><th class="num">Direct burn</th><th>Policy</th><th class="cell-action">Action</th></tr></thead>
+                <thead><tr><th class="col-slice">Slice</th><th class="num">Direct burn</th><th>Policy</th><th class="cell-action">Action</th></tr></thead>
                 <tbody id="rm-slices"></tbody>
               </table>
             </div>
@@ -345,10 +345,12 @@
     const tr = document.createElement('tr');
     tr.dataset.cgroupPath = key;
     tr.dataset.sliceName = g.slice_name || UI.shortSlice(key);
+    const fullName = g.slice_name || key;
+    const display = UI.displaySliceName(fullName);
     tr.innerHTML = `
-      <td><div class="row-title" title="${UI.esc(key)}">${UI.esc(g.slice_name || UI.shortSlice(key))}</div><div class="row-tags" data-role="tag"></div></td>
+      <td class="col-slice"><div class="row-title slice-name-cell" title="${UI.esc(fullName)}">${UI.esc(display)}</div><div class="row-tags" data-role="tag"></div></td>
       <td class="num"><div class="row-value" data-role="hr"></div><div class="muted" data-role="mo"></div></td>
-      <td style="min-width:120px"><div class="svc-bar" data-role="bar"><span data-bar-fill style="width:0%"></span></div></td>
+      <td style="min-width:120px" class="col-share"><div class="svc-bar" data-role="bar"><span data-bar-fill style="width:0%"></span></div></td>
       <td class="cell-action" data-role="action"></td>
     `;
     return tr;
@@ -365,7 +367,7 @@
     const warnings = snap.warnings || [];
 
     UI.setHtml(el.ovAnoms, warnings.length
-      ? `<div class="notice-head muted">${warnings.length} engine warning${warnings.length > 1 ? 's' : ''}</div>${UI.warningNotices(warnings, 8)}`
+      ? `<div class="notice-head muted">${UI.plural(warnings.length, 'engine warning')}</div>${UI.warningNotices(warnings, 8)}`
       : '');
 
     UI.setText($('kpi-hr'), UI.usdHr(work.direct_usd_hr) + '/hr');
@@ -393,7 +395,10 @@
     if (top) {
       const cat = catOf(top.categories);
       const domCat = UI.CAT_KEYS.slice().sort((a, b) => cat[b] - cat[a])[0];
-      UI.setText($('kpi-top-slice'), top.slice_name);
+      const topName = top.slice_name || top.cgroup_path || '';
+      UI.setText($('kpi-top-slice'), UI.displaySliceName(topName));
+      const topEl = $('kpi-top-slice');
+      if (topEl) topEl.setAttribute('title', topName);
       UI.setText($('kpi-top-share'), UI.pct(top.direct_usd_hr, work.direct_usd_hr || 0) + ' of workload');
       UI.setText($('kpi-top-val'), UI.usdHr(top.direct_usd_hr) + '/hr');
       UI.setText($('kpi-top-cat'), `Driven by ${UI.CAT_LABEL[domCat]}`);
@@ -404,7 +409,7 @@
 
     UI.setText($('kpi-co2'), Number(env.gco2eq_hr || 0).toFixed(1) + ' gCO₂/hr');
     UI.setText($('kpi-water'), Number(env.water_liters_hr || 0).toFixed(2) + ' L/hr water');
-    UI.setText($('kpi-pids'), `${(snap.processes || []).length} processes`);
+    UI.setText($('kpi-pids'), UI.plural((snap.processes || []).length, 'process', 'processes'));
 
     const history = S.view_state.history || [];
     UI.drawTimeline(el.canvas, history, { hoverIdx, height: 168 });
@@ -458,8 +463,12 @@
       if (action) {
         if (g.remediable) {
           UI.setHtml(action, `<button class="rem rem-xs" data-remediate="${UI.esc(key)}" aria-label="Remediate ${UI.esc(g.slice_name)}">${UI.icon('zap', 'ic-sm')} Remediate</button>`);
+        } else if (g.scope === 'system') {
+          const tip = 'Denylisted system slice (target_protected)';
+          UI.setHtml(action, `<span class="chip protected-chip" title="${tip}" aria-label="${tip}">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
         } else {
-          UI.setHtml(action, `<span class="chip protected-chip" title="${g.scope === 'system' ? 'Denylisted system slice (target_protected)' : 'Not remediable (outside workload slice)'}">${UI.icon('lock', 'ic-sm')}<span class="chip-label">Protected</span></span>`);
+          const tip = 'Not remediable (outside workload slice)';
+          UI.setHtml(action, `<span class="chip readonly-chip" title="${tip}" aria-label="${tip}">${UI.icon('eye', 'ic-sm')}<span class="chip-label">Read-only</span></span>`);
         }
       }
       el.ovSlices.appendChild(tr);
@@ -499,7 +508,7 @@
       return (av - bv) * sortDir;
     });
 
-    UI.setText(el.prCount, `${rows.length} / ${procs.length} PIDs`);
+    UI.setText(el.prCount, `${rows.length} / ${UI.plural(procs.length, 'PID')}`);
     UI.setText(el.prTs, UI.clock(snap && snap.timestamp_ms));
     UI.setText(el.prCostHead, costLabel());
 
@@ -530,15 +539,24 @@
     UI.setText(el.cbGrid, `${Number(env.grid_intensity_gco2_kwh || 0)} gCO₂eq/kWh`);
     UI.setText(el.cbSrc, `${env.source_label || 'Mock'}${env.is_placeholder ? ' · placeholder' : ''}`);
     UI.setText(el.cbPue, `PUE ${env.pue || 0} · WUE ${env.wue_l_kwh || 0}`);
-    UI.setText(el.cbWatts, `Pmin ${env.p_min_w || 0} W · Pmax ${env.p_max_w || 0} W`);
+    const missing = (S && S.missing_from_engine) || [];
+    const missPmin = missing.indexOf('totals.environmental.p_min_w') >= 0;
+    const missPmax = missing.indexOf('totals.environmental.p_max_w') >= 0;
+    const pmin = missPmin ? 'n/a' : String(env.p_min_w || 0) + ' W';
+    const pmax = missPmax ? 'n/a' : String(env.p_max_w || 0) + ' W';
+    UI.setText(el.cbWatts, `Pmin ${pmin} · Pmax ${pmax}`);
 
     const maxC = Math.max(1e-9, ...slices.map(x => x.environmental?.gco2eq_hr || 0));
-    el.cbBody.innerHTML = slices.map(g => `<tr class="${g.scope === 'system' ? 'scope-system' : ''}">
-      <td><b>${UI.esc(g.slice_name)}</b>${UI.scopeChip(g.scope)}</td>
+    el.cbBody.innerHTML = slices.map(g => {
+      const fullName = g.slice_name || g.cgroup_path || g.cgroup_id;
+      const display = UI.displaySliceName(fullName);
+      return `<tr class="${g.scope === 'system' ? 'scope-system' : ''}">
+      <td class="col-slice"><div class="row-title slice-name-cell" title="${UI.esc(fullName)}">${UI.esc(display)}</div>${UI.scopeChip(g.scope)}</td>
       <td class="num row-value">${Number(g.environmental?.gco2eq_hr || 0).toFixed(2)} gCO₂eq/hr</td>
       <td class="num">${Number(g.environmental?.water_liters_hr || 0).toFixed(3)} L/hr</td>
       <td style="min-width:140px"><div class="bar-track"><div class="bar-fill" style="width:${((g.environmental?.gco2eq_hr || 0) / maxC * 100).toFixed(1)}%"></div></div></td>
-    </tr>`).join('') || '<tr><td colspan="4" class="muted">No slices.</td></tr>';
+    </tr>`;
+    }).join('') || '<tr><td colspan="4" class="muted">No slices.</td></tr>';
   }
 
   function statusChip(status: RemediationStatus): string {
@@ -554,14 +572,19 @@
     const slices = snap.slices || [];
     el.rmSlices.innerHTML = slices.map(g => {
       const key = g.cgroup_path || g.cgroup_id;
-      const policy = !g.remediable ? `<span class="chip protected-chip" title="Denylisted system slice (target_protected)">${UI.icon('lock', 'ic-sm')} Protected</span>`
+      const fullName = g.slice_name || key;
+      const display = UI.displaySliceName(fullName);
+      const readOnlyChip = `<span class="chip readonly-chip" title="Not remediable (outside workload slice)" aria-label="Not remediable (outside workload slice)">${UI.icon('eye', 'ic-sm')} <span class="chip-label">Read-only</span></span>`;
+      const protectedChip = `<span class="chip protected-chip" title="Denylisted system slice (target_protected)" aria-label="Denylisted system slice (target_protected)">${UI.icon('lock', 'ic-sm')} <span class="chip-label">Protected</span></span>`;
+      const policy = !g.remediable
+        ? (g.scope === 'system' ? protectedChip : readOnlyChip)
         : g.active_policy && g.active_policy.label ? `<span class="chip">${UI.esc(g.active_policy.label)}</span>`
         : '<span class="chip muted">Unrestricted</span>';
       const action = g.remediable
-        ? `<button class="rem rem-xs" data-remediate="${UI.esc(key)}">${UI.icon('zap', 'ic-sm')} Remediate…</button>`
-        : `<span class="chip protected-chip" title="Denylisted system slice (target_protected)">${UI.icon('lock', 'ic-sm')} Protected</span>`;
+        ? `<button class="rem rem-xs" data-remediate="${UI.esc(key)}">${UI.icon('zap', 'ic-sm')} Remediate?</button>`
+        : (g.scope === 'system' ? protectedChip : readOnlyChip);
       return `<tr class="${g.scope === 'system' ? 'scope-system' : ''}">
-        <td><b>${UI.esc(g.slice_name)}</b>${UI.scopeChip(g.scope)}</td>
+        <td class="col-slice"><div class="row-title slice-name-cell" title="${UI.esc(fullName)}">${UI.esc(display)}</div>${UI.scopeChip(g.scope)}</td>
         <td class="num"><span class="row-value">${UI.usdHr(g.direct_usd_hr)}/hr</span> <span class="muted">(${UI.usdMo(g.projected_monthly_usd)}/mo)</span></td>
         <td>${policy}</td>
         <td class="cell-action">${action}</td>
@@ -601,17 +624,21 @@
 
     UI.setText(el.host, hb ? `${hb.instance_type} · ${hb.region} (${hb.availability_zone}) · ${hb.instance_life_cycle}` : 'Awaiting host handshake…');
     const pm: Partial<PricingMeta> = (hb && hb.pricing_meta) || {};
+    const recordedDate = (S.data_source === 'replay' && snap && snap.timestamp_ms) ? new Date(snap.timestamp_ms).toISOString().slice(0,10) : null;
     UI.setText(el.pricing, pm.pricing_basis
-      ? `${pm.pricing_basis} · snapshot ${pm.price_snapshot_date} · ${pm.price_snapshot_region}${hb && hb.is_placeholder ? ' · mock' : ''}`
+      ? `${pm.pricing_basis} · snapshot ${pm.price_snapshot_date} · ${pm.price_snapshot_region}${hb && hb.is_placeholder ? ' · mock' : ''}${recordedDate ? ' · recorded ' + recordedDate : ''}`
       : 'Pricing provenance pending…');
     UI.setHidden(el.offline, conn.state === 'connected');
     UI.setText(el.offlineTitle, conn.state === 'reconnecting' ? 'Daemon reconnecting.' : 'Daemon disconnected.');
 
     const dotCls = 'dot ' + (conn.state === 'disconnected' ? 'dot-off' : (warnOnly.length || conn.state === 'reconnecting' ? 'dot-warn' : 'dot-live'));
     if (el.dot.className !== dotCls) el.dot.className = dotCls;
+    const isReplay = S.data_source === 'replay';
     UI.setText(el.statusTxt, conn.state === 'reconnecting'
       ? `Reconnecting${conn.retry_in_ms ? ' ' + Math.ceil(conn.retry_in_ms / 1000) + 's' : ''}`
-      : conn.state === 'disconnected' ? 'Disconnected' : paused ? 'Paused' : warnOnly.length ? `${warnOnly.length} Warning${warnOnly.length > 1 ? 's' : ''}` : 'Live');
+      : conn.state === 'disconnected' ? 'Disconnected' : paused ? 'Paused' : warnOnly.length ? `${UI.plural(warnOnly.length, 'Warning')}` : (isReplay ? 'Replay' : 'Live'));
+    const statusPill = $('db-status');
+    if (statusPill) statusPill.setAttribute('title', isReplay ? 'Looping recorded capture, not live data' : '');
 
     const health: string[] = [];
     if (conn.dropped_frames) health.push(`${conn.dropped_frames} dropped`);

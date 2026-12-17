@@ -82,7 +82,7 @@
     row.className = 'mover-row' + (g.scope === 'system' ? ' scope-system' : '');
     row.dataset.cgroupPath = key;
     row.innerHTML = `
-      <span class="truncate" style="font-weight:500" title="${UI.esc(key)}">${UI.esc(g.slice_name || UI.shortSlice(key))}</span>
+      <span class="truncate" style="font-weight:500" title="${UI.esc(g.slice_name || key)}">${UI.esc(UI.displaySliceName(g.slice_name || key))}</span>
       <div class="svc-bar" data-role="bar"><span data-bar-fill style="width:0%"></span></div>
       <span class="num row-value" data-role="hr"></span>
       <span data-role="action" class="mover-action"></span>
@@ -102,6 +102,7 @@
     const hb = S.host_banner;
     const snap = S.cost_snapshot;
     const totals: Partial<Totals> = (snap && snap.totals) || {};
+    const isReplay = S.data_source === 'replay';
     const work: Partial<CostTotals> = totals.workloads_only || {};
     const env: Partial<EnvironmentalTotals> = totals.environmental || {};
     const conn: Connection = (snap && snap.connection) || {
@@ -133,11 +134,11 @@
     UI.setHidden(el.anom, !warns.length);
     if (warns.length) {
       el.anomPill.className = 'pill chip-warn';
-      UI.setText(el.anomPill, `${warns.length} warning${warns.length > 1 ? 's' : ''}`);
+      UI.setText(el.anomPill, UI.plural(warns.length, 'warning'));
       UI.setHtml(el.anomTxt, `<span class="anom-code">${UI.esc(warns[0].code)}</span>: ${UI.esc(warns[0].message)}`);
     } else {
       el.anomPill.className = 'pill';
-      UI.setText(el.anomPill, conn.state === 'connected' ? 'Nominal' : conn.state);
+      UI.setText(el.anomPill, conn.state === 'connected' ? (isReplay ? 'Replay' : 'Nominal') : conn.state);
     }
 
     const slices = ((snap && snap.slices) || []).slice(0, 5);
@@ -159,8 +160,12 @@
       if (action) {
         if (g.remediable) {
           UI.setHtml(action, `<button class="rem rem-xs" data-remediate="${UI.esc(key)}" aria-label="Remediate ${UI.esc(g.slice_name)}" title="Remediate ${UI.esc(g.slice_name)}">${UI.icon('zap', 'ic-sm')}</button>`);
+        } else if (g.scope === 'system') {
+          const tip = 'Denylisted system slice (target_protected)';
+          UI.setHtml(action, `<span class="chip protected-chip" title="${tip}" aria-label="${tip}">${UI.icon('lock', 'ic-sm')} <span class="chip-label">Protected</span></span>`);
         } else {
-          UI.setHtml(action, `<span class="chip protected-chip" title="${g.scope === 'system' ? 'Denylisted system slice (target_protected)' : 'Not remediable (outside workload slice)'}">${UI.icon('lock', 'ic-sm')}</span>`);
+          const tip = 'Not remediable (outside workload slice)';
+          UI.setHtml(action, `<span class="chip readonly-chip" title="${tip}" aria-label="${tip}">${UI.icon('eye', 'ic-sm')} <span class="chip-label">Read-only</span></span>`);
         }
       }
       el.movers.appendChild(row);

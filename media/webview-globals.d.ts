@@ -31,6 +31,8 @@ interface VarangianUI {
   fb(n: number): string;
   clock(ms?: number): string;
   shortSlice(s: unknown): string;
+  displaySliceName(name: unknown): string;
+  plural(n: number, one: string, many?: string): string;
   fmtBytes(b: number): string;
   nowMs(): number;
   checkSchema(msg: { schema_version?: string } | null | undefined): boolean;

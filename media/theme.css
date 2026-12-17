@@ -134,6 +134,7 @@ body.view-panel { padding: var(--space-2) var(--space-3); }
 .codicon-refresh::before { content: "\eb37"; }
 .codicon-pulse::before { content: "\eb31"; }
 .codicon-lock::before { content: "\ea75"; }
+.codicon-eye::before { content: "\ea70"; }
 .codicon-circle-filled::before { content: "\ea71"; }
 .codicon-close::before { content: "\ea76"; }
 
@@ -459,6 +460,8 @@ tr.scope-system td { color: var(--fg-muted); }
 .slice-card.scope-system:hover, .slice-card.scope-system.open { opacity: 1; }
 .protected-chip { color: var(--fg-subtle); border-color: var(--border-subtle); background: transparent; }
 .protected-chip .codicon { color: var(--fg-subtle); }
+.readonly-chip { color: var(--fg-subtle); border-color: var(--border-subtle); background: transparent; }
+.readonly-chip .codicon { color: var(--fg-subtle); }
 .exited-badge { color: var(--fg); border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); background: color-mix(in srgb, var(--warn) 10%, transparent); }
 
 .notice { display: flex; gap: var(--space-2); align-items: baseline; padding: 5px 9px; border: 1px solid var(--border-subtle); border-radius: var(--r-sm); background: color-mix(in srgb, var(--tone, var(--fg-muted)) 6%, var(--bg-base)); font-size: var(--fs-11); }
@@ -769,4 +772,41 @@ body.vscode-high-contrast-light .stack {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* slice name display: truncate long names in first column */
+.col-slice { max-width: 40%; width: 40%; }
+.slice-name-cell, .row-title.slice-name-cell { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+@media (max-width: 560px) {
+  .col-slice { max-width: 38vw; width: 38vw; }
+  .table-wrap table { min-width: 520px; }
+}
+
+/* compact chip: icon-only on narrow cards (keeps title/aria-label) */
+@container slice (max-width: 260px) {
+  .readonly-chip .chip-label, .protected-chip .chip-label { display: none; }
+  .readonly-chip, .protected-chip { padding: 0 4px; gap: 0; }
+}
+/* tables: keep slice readable and first columns visible at 420px */
+.slice-name-cell { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+td.col-slice, th.col-slice { max-width: 40%; width: 40%; }
+.table-wrap th, .table-wrap td { vertical-align: middle; }
+@media (max-width: 520px) {
+  body.view-dashboard { padding: 8px; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .table-wrap table { min-width: 560px; }
+  /* At 420px keep Slice, PID, Process, Cost/hr visible without horizontal scroll; other columns scroll. */
+  .table-wrap table.processes-table { min-width: 0; table-layout: fixed; width: 100%; }
+  .table-wrap table.processes-table th:nth-child(1),
+  .table-wrap table.processes-table td:nth-child(1) { width: 34%; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .table-wrap table.processes-table th:nth-child(2),
+  .table-wrap table.processes-table td:nth-child(2) { width: 12%; }
+  .table-wrap table.processes-table th:nth-child(3),
+  .table-wrap table.processes-table td:nth-child(3) { width: 28%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .table-wrap table.processes-table th:nth-child(4),
+  .table-wrap table.processes-table td:nth-child(4) { width: 26%; }
+  .table-wrap table.processes-table th:nth-child(n+5),
+  .table-wrap table.processes-table td:nth-child(n+5) { display: none; }
+  .table-wrap th, .table-wrap td { padding: 6px 6px; font-size: 11px; }
+  td.col-slice, th.col-slice { max-width: 40%; width: 40%; }
 }
