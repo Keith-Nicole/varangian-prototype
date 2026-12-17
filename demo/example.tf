@@ -13,3 +13,14 @@ resource "aws_instance" "worker" {
 
 # @varangian system.slice/api-gateway.service
 resource "aws_lb" "gateway" {}
+
+# @varangian system.slice/containerd.service
+resource "kubernetes_deployment" "containerd_workload" {
+  metadata { name = "containerd-workload" }
+}
+
+# @varangian system.slice/docker-b9350b71dcd674702d926609ddd6791ddaf368ef3acaae71a740ac231e4abf40.scope
+resource "docker_container" "sample" {
+  name  = "sample"
+  image = "busybox:latest"
+}
