@@ -280,6 +280,10 @@ interface ViewUpdate {
   type: 'view_update';
   connected: boolean;
   is_mock: boolean;
+  /** Host-only: which data source produced this payload. */
+  data_source?: 'mock' | 'replay';
+  /** Host-only: replay engine fields that are intentionally missing (render as n/a). */
+  missing_from_engine?: readonly string[];
   host_banner: HostBanner | null;
   cost_snapshot: CostSnapshot;
   remediation_events: RemediationEvent[];

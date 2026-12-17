@@ -81,6 +81,8 @@ export interface ContractState {
   connected?: boolean;
   connState?: ConnectionState;
   isMock?: boolean;
+  dataSource?: 'mock' | 'replay';
+  missingFromEngine?: readonly string[];
   profile?: HostProfile | null;
   rate?: HostRate | null;
   rates?: PriceRates | null;
@@ -620,6 +622,8 @@ export function buildViewPayloads(S: ContractState, cfg: AppConfig, demoState: D
     type: 'view_update' as const,
     connected: !!S.connected,
     is_mock: !!S.isMock,
+    data_source: S.dataSource || (S.isMock ? 'mock' : 'replay'),
+    missing_from_engine: S.missingFromEngine || [],
     host_banner: hostBanner,
     cost_snapshot: snapshot,
     remediation_events: events,
