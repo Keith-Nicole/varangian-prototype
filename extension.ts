@@ -666,7 +666,7 @@ class VarangianCodeLens implements vscode.CodeLensProvider {
           arguments: [g.cgroup_path]
         }));
         lenses.push(new vscode.CodeLens(line.range, {
-          title: '$(dashboard) Throttle I/O (not yet implemented)',
+          title: '$(dashboard) Throttle I/O',
           command: 'varangian.remediate',
           arguments: [{ slice: g.cgroup_path, action: 'ThrottleIo' }]
         }));
