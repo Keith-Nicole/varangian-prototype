@@ -179,7 +179,7 @@ function onReplayMessage(m: ReplayMessage): void {
     memory: c.memory_usd_hr,
     storage: c.storage_usd_hr,
     network: c.network_usd_hr,
-    anomaly: m.cost_snapshot.warnings.some(w => w.severity !== 'info')
+    anomaly: m.cost_snapshot.warnings.some((w: { severity: string }) => w.severity !== 'info')
   });
   if (S.history.length > 60) S.history.shift();
   if (m.cost_snapshot.seq % 5 === 0) {

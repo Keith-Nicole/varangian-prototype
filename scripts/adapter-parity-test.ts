@@ -6,6 +6,7 @@ import * as protobuf from 'protobufjs';
 import { CostEngine, PricingStore, ProtoAdapter } from 'varangian-cost-engine/dist/src/engine/index.js';
 import type { BatchInput, HostInput } from 'varangian-cost-engine/dist/src/engine/index.js';
 import { toContractCostSnapshot, toContractHostBanner } from '../src/replay/contractCheck';
+import { cgroupIdFromPath } from '../src/replay/cgroupId';
 
 type Json = string | number | boolean | null | Json[] | { [k: string]: Json };
 
@@ -191,6 +192,7 @@ async function decodeLocal(buf: Buffer, protoPath: string): Promise<{ host: Host
 
 function decodeEngine(buf: Buffer, hostTimestampMs: number): { host: HostInput | null; batches: BatchInput[]; kinds: string[] } {
   // Fair comparison: pin nowMs to first telemetry timestamp and set nat_routed default to match local assumption.
+  // Post-step (mirrors replaySource): fill cgroup_id from cgroup_path when engine leaves it empty (TEMPORARY).
   const adapter = new ProtoAdapter({ nowMs: () => hostTimestampMs, hostOverrides: { nat_routed: true } });
   const messages = adapter.pushChunk(buf);
   let host: HostInput | null = null;
@@ -198,8 +200,16 @@ function decodeEngine(buf: Buffer, hostTimestampMs: number): { host: HostInput |
   const kinds: string[] = [];
   for (const m of messages) {
     kinds.push(m.kind);
-    if (m.kind === 'host_profile') host = m.host;
-    if (m.kind === 'telemetry') batches.push(m.batch);
+    if (m.kind === 'host_profile') {
+      host = { ...m.host, timestamp_ms: hostTimestampMs };
+    }
+    if (m.kind === 'telemetry') {
+      const batch: BatchInput = {
+        ...m.batch,
+        processes: m.batch.processes.map((p) => (p.cgroup_id !== '' ? p : { ...p, cgroup_id: cgroupIdFromPath(p.cgroup_path) })),
+      };
+      batches.push(batch);
+    }
   }
   return { host, batches, kinds };
 }
@@ -457,7 +467,7 @@ void (async () => {
   console.log('=== STEP 0 recap (engine ProtoAdapter) ===');
   console.log('kinds:', engine.kinds.join(','));
   console.log('local batches:', local.batches.length, 'engine batches:', engine.batches.length);
-  console.log('fair comparison: hostOverrides.nat_routed=true, nowMs=firstTelemetryTs');
+  console.log('fair comparison: hostOverrides.nat_routed=true, nowMs=firstTelemetryTs, cgroup_id post-step from cgroup_path (TEMPORARY)');
 
   const allBlocking: Diff[] = [];
   const allAccepted: Array<Diff & { reason: string }> = [];

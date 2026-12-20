@@ -20,7 +20,7 @@ void (async () => {
   await Promise.race([ended, new Promise(r => setTimeout(r, 200))]);
 
   assert(msgs.length >= 2, 'host banner + at least one snapshot');
-  const first = msgs[0] as { type: string; host_banner: { instance_type: string; hostname: string; discovery_mode: string; daemon_version: string; is_placeholder: boolean; pricing_meta: { price_snapshot_date: string } } };
+  const first = msgs[0] as { type: string; host_banner: { instance_type: string; hostname: string; discovery_mode: string; daemon_version: string; is_placeholder: boolean; pricing_meta: { price_snapshot_date: string }; mounts: Array<{ mount_point: string }> } };
   assert.strictEqual(first.type, 'host_banner');
   assert.strictEqual(first.host_banner.hostname, 'varangian-host');
   assert.strictEqual(first.host_banner.instance_type, 'c5.2xlarge');
@@ -50,6 +50,47 @@ void (async () => {
   assert.strictEqual(dockerSvc.scope, 'system');
   assert(dockerScope, 'docker-*.scope present');
   assert.strictEqual(dockerScope.scope, 'workload');
+
+  // Process counts per frame: 1,1,2,4,1
+  const processCounts = snapMsgs.map(m => m.cost_snapshot.processes.length);
+  assert.deepStrictEqual(processCounts, [1, 1, 2, 4, 1], 'process counts per frame');
+
+  // Frame 4 (1-based) / index 3 has containerd 1659/722, dockerd 1779/743, python 2354/841
+  const frame4 = snapMsgs[3].cost_snapshot;
+  const byPidTicks = new Map(frame4.processes.map(p => [`${p.tgid}/${p.start_time_ticks}`, p]));
+  const containerd = byPidTicks.get('1659/722');
+  const dockerd = byPidTicks.get('1779/743');
+  const python = byPidTicks.get('2354/841');
+  assert(containerd, 'frame 4 has containerd 1659/722');
+  assert.strictEqual(containerd.comm, 'containerd');
+  assert(dockerd, 'frame 4 has dockerd 1779/743');
+  assert.strictEqual(dockerd.comm, 'dockerd');
+  assert(python, 'frame 4 has python 2354/841');
+  assert.strictEqual(python.comm, 'python');
+
+  // 3 mounts
+  assert.strictEqual(first.host_banner.mounts.length, 3, '3 mounts');
+  const mountPoints = first.host_banner.mounts.map(m => m.mount_point).sort();
+  assert.deepStrictEqual(mountPoints, ['/boot/efi', '/mnt/data', '/mnt/efs']);
+
+  // cgroup_id: all non-empty and unique per distinct cgroup_path
+  for (const m of snapMsgs) {
+    const pathToIds = new Map<string, Set<string>>();
+    for (const p of m.cost_snapshot.processes) {
+      assert(p.cgroup_id && p.cgroup_id !== '', `non-empty cgroup_id for pid ${p.tgid} path ${p.cgroup_path}`);
+      assert(/^[0-9]+$/.test(p.cgroup_id), `cgroup_id decimal string for ${p.cgroup_path}`);
+      const set = pathToIds.get(p.cgroup_path) ?? new Set<string>();
+      set.add(p.cgroup_id);
+      pathToIds.set(p.cgroup_path, set);
+    }
+    for (const [cgPath, ids] of pathToIds.entries()) {
+      assert.strictEqual(ids.size, 1, `cgroup_id unique per distinct path ${cgPath}`);
+    }
+    // distinct paths => distinct ids (in this fixture)
+    const distinctPaths = Array.from(pathToIds.keys());
+    const distinctIds = new Set(Array.from(pathToIds.values()).map(s => Array.from(s)[0]));
+    assert.strictEqual(distinctIds.size, distinctPaths.length, 'distinct cgroup paths map to distinct cgroup_ids');
+  }
   rs.disconnect();
 
   // Contract mapping sanity (engine -> contract) remains explicit.
